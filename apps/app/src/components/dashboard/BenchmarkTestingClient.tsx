@@ -272,7 +272,7 @@ export function BenchmarkTestingClient({
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2" data-tour="testing-intro">
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">AI estimator testing</h1>
         <p className="text-ink-soft">
           Internal benchmark harness — run real property photos through the exact AI pipeline customers
@@ -380,7 +380,7 @@ export function BenchmarkTestingClient({
             ) : null}
           </section>
 
-          <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-5">
+          <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-5" data-tour="testing-photos">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Photos</p>
             <p className="text-xs text-ink-faint">
               Compressed the same way the real estimator compresses customer photos, then analyzed and
@@ -457,7 +457,7 @@ export function BenchmarkTestingClient({
             </section>
           ) : null}
 
-          <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-5">
+          <section className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-5" data-tour="testing-ground-truth">
             <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Ground truth</p>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               <label className="flex flex-col gap-1">

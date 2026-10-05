@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { getCurrentBusiness } from "@tallyvis/api";
+import { getCurrentBusiness, getDashboardTourStatus } from "@tallyvis/api";
 import { requireContext } from "@/lib/session";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
 import { GoogleOnboardingModal } from "@/components/dashboard/GoogleOnboardingModal";
@@ -43,5 +43,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
     return <GoogleOnboardingModal initialBusinessName={business.name} />;
   }
 
-  return <DashboardShell businessName={business.name}>{children}</DashboardShell>;
+  const tourStatus = await getDashboardTourStatus(db, session);
+
+  return (
+    <DashboardShell businessName={business.name} tourStatus={tourStatus}>
+      {children}
+    </DashboardShell>
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
 import { AnalysisOverlay, PropertyPhoto, VIEW_HEIGHT, VIEW_WIDTH } from "@tallyvis/ui";
 import { DEMO_WINDOW_DETECTIONS } from "./data";
 
@@ -113,7 +113,10 @@ export function PropertyComparison({
             height={3}
             className="fill-accent"
             opacity={0.9}
-            style={{ animation: "scan-once 2.6s ease-in-out 1 forwards" }}
+            style={{
+              "--scan-sweep": `${VIEW_HEIGHT}px`,
+              animation: "scan-once 2.6s ease-in-out 1 forwards",
+            } as CSSProperties}
           />
         </svg>
       ) : null}

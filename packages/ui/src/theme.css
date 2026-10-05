@@ -68,17 +68,32 @@ body {
   }
 }
 
+/*
+ * `--scan-sweep` must be set (as a length, e.g. `440px`) by whichever
+ * element uses these keyframes — see HeroPreview.tsx/PropertyComparison.tsx.
+ * It must NOT be a percentage: percentage `transform` values on an SVG
+ * shape resolve against a reference box controlled by `transform-box`,
+ * and Chromium vs. WebKit (every iOS/mobile browser) disagree on its
+ * default for a plain `<rect>` — WebKit resolves it against the rect's own
+ * tiny bounding box (its `height`, a few user units) rather than the SVG
+ * viewport, so the sweep moved only a few units out of hundreds and was
+ * visually imperceptible on mobile even though desktop Chrome looked
+ * correct. An explicit length sidesteps that box-resolution ambiguity
+ * entirely (it's resolved in the element's own user-unit coordinate
+ * system, the same as its `x`/`y`/`height` attributes), so the sweep
+ * distance is identical across every browser/engine.
+ */
 @keyframes scan {
   0%,
   100% {
-    transform: translateY(0%);
+    transform: translateY(0);
     opacity: 0;
   }
   10% {
     opacity: 1;
   }
   50% {
-    transform: translateY(100%);
+    transform: translateY(var(--scan-sweep, 100%));
     opacity: 1;
   }
   90% {
@@ -88,18 +103,18 @@ body {
 
 @keyframes scan-once {
   0% {
-    transform: translateY(0%);
+    transform: translateY(0);
     opacity: 0;
   }
   8% {
     opacity: 1;
   }
   50% {
-    transform: translateY(100%);
+    transform: translateY(var(--scan-sweep, 100%));
     opacity: 1;
   }
   100% {
-    transform: translateY(100%);
+    transform: translateY(var(--scan-sweep, 100%));
     opacity: 0;
   }
 }

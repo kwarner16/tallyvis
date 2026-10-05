@@ -2,6 +2,9 @@ import type { AuthUser } from "../types";
 import { makeId } from "../db/ids";
 import type { Queryable } from "../db/pg/client";
 
+/** See migration 0019's own comment — tracked per user, not per business, so it follows one person across devices. No DB-side enum enforcement, the same shape `SubscriptionStatus` already uses. */
+export type DashboardTourStatus = "not_started" | "skipped" | "completed";
+
 /** Internal row shape only — `password_hash` must never leave this file as part of a returned object. Nullable since migration 0008: a Google-only account has no password credential (see docs/decisions/0019 — never a fake placeholder hash). */
 interface UserRow {
   id: string;
@@ -87,4 +90,26 @@ export async function listUsersForBusiness(db: Queryable, businessId: string): P
 /** The only write path for `users.is_admin` — called exclusively from the `grantAdmin` CLI script, never from any apps/app Server Action or API route. There is deliberately no UI control anywhere that can flip this flag. */
 export async function setUserIsAdmin(db: Queryable, userId: string, isAdmin: boolean): Promise<void> {
   await db.query(`UPDATE users SET is_admin = $1 WHERE id = $2`, [isAdmin, userId]);
+}
+
+/** Defaults to `"not_started"` for every user, including one created before migration 0019. */
+export async function getDashboardTourStatus(db: Queryable, userId: string): Promise<DashboardTourStatus> {
+  const result = await db.query<{ dashboard_tour_status: string }>(
+    `SELECT dashboard_tour_status FROM users WHERE id = $1`,
+    [userId],
+  );
+  return (result.rows[0]?.dashboard_tour_status as DashboardTourStatus | undefined) ?? "not_started";
+}
+
+/** The dashboard first-time tour's one write path — see migration 0019's comment for why "skipped" and "completed" are both terminal (neither re-triggers the automatic welcome prompt) and why restarting the tour later from Settings never calls this. */
+export async function setDashboardTourStatus(
+  db: Queryable,
+  userId: string,
+  status: DashboardTourStatus,
+): Promise<void> {
+  await db.query(`UPDATE users SET dashboard_tour_status = $1, dashboard_tour_updated_at = $2 WHERE id = $3`, [
+    status,
+    new Date().toISOString(),
+    userId,
+  ]);
 }

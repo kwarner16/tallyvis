@@ -131,7 +131,7 @@ export function WebsiteInstallClient({ business, appOrigin }: { business: Busine
         </a>
       </div>
 
-      <div className="rounded-2xl border border-line bg-paper p-6">
+      <div className="rounded-2xl border border-line bg-paper p-6" data-tour="website-platform-picker">
         <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-ink-faint">
           Choose your website
         </p>

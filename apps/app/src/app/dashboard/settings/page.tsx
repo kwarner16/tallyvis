@@ -19,6 +19,7 @@ import { FoundingCreatorAccessNotice } from "@/components/dashboard/FoundingCrea
 import { GoogleErrorBanner } from "@/components/auth/GoogleErrorBanner";
 import { GoogleLinkedBanner } from "@/components/auth/GoogleLinkedBanner";
 import { CreatePasswordForm } from "@/components/dashboard/CreatePasswordForm";
+import { RestartTourButton } from "@/components/dashboard/tour/RestartTourButton";
 
 const STATUS_LABELS: Record<string, string> = {
   trialing: "Trialing",
@@ -154,6 +155,17 @@ export default async function SettingsPage() {
       </div>
 
       <SettingsPageClient initialBusiness={business} smsSendingActive={!isUsingDevSmsProvider()} />
+
+      <div className="rounded-2xl border border-line bg-paper p-6">
+        <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">Help</p>
+        <div className="mt-3 flex flex-col gap-2">
+          <p className="text-sm text-ink-soft">
+            Revisit the guided tour of the core Tallyvis workflow — testing the AI, configuring your
+            estimator, and installing it on your website.
+          </p>
+          <RestartTourButton />
+        </div>
+      </div>
 
       <DangerZoneClient />
     </div>

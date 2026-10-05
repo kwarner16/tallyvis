@@ -1,0 +1,21 @@
+-- First-time dashboard tour (pre-launch UX pass). Tracked per USER, not per
+-- business, so it follows a specific person across devices/sessions rather
+-- than living only in one browser's localStorage, and so one teammate
+-- completing it doesn't silently mark it done for every other user on the
+-- same business.
+--
+-- 'not_started' is the only status that triggers the automatic welcome
+-- prompt on a dashboard visit; 'skipped' and 'completed' are both terminal
+-- here and never re-trigger it — they're kept distinct only so a future
+-- look at this data can tell "never saw it" apart from "saw it and
+-- declined" apart from "finished it." Restarting the tour later (the
+-- Settings page's "Take dashboard tour" action) does not read or write
+-- this column at all — it only drives the client-side tour UI directly,
+-- the same way it would for a user who already finished the tour once.
+--
+-- No CHECK constraint, matching every other migration in this schema —
+-- the status value is just a `DashboardTourStatus` union type in the
+-- application layer (repositories/users.ts), the same shape
+-- `SubscriptionStatus` already uses with no DB-side enforcement.
+ALTER TABLE users ADD COLUMN dashboard_tour_status TEXT NOT NULL DEFAULT 'not_started';
+ALTER TABLE users ADD COLUMN dashboard_tour_updated_at TEXT;

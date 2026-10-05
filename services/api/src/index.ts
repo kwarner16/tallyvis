@@ -345,6 +345,14 @@ export {
   type ConvertCreatorProspectInput,
 } from "./services/creatorProspects";
 
+// First-time dashboard tour (pre-launch UX pass — see migration 0019).
+export {
+  getDashboardTourStatus,
+  skipDashboardTour,
+  completeDashboardTour,
+  type DashboardTourStatus,
+} from "./services/dashboardTour";
+
 export {
   recordCreatorOutreachActivityAdmin,
   listCreatorFollowUpsDueAdmin,

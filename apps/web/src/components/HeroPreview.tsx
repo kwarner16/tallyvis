@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { HIGHLIGHT_WINDOW, PropertyPhoto, VIEW_HEIGHT, VIEW_WIDTH } from "@tallyvis/ui";
 
 const OUTSET = 6;
@@ -44,7 +45,7 @@ export function HeroPreview() {
           height={2.5}
           className="fill-accent"
           opacity={0.7}
-          style={{ animation: "scan 4.5s ease-in-out infinite" }}
+          style={{ "--scan-sweep": `${VIEW_HEIGHT}px`, animation: "scan 4.5s ease-in-out infinite" } as CSSProperties}
         />
       </svg>
 

@@ -114,7 +114,7 @@ export default async function DashboardHomePage() {
         />
       </div>
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4" data-tour="dashboard-recent-quotes">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink">Recent quotes</h2>
           <Link href="/dashboard/quotes" className={buttonVariants({ variant: "outline" })}>

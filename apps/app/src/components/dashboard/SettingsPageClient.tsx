@@ -213,7 +213,7 @@ export function SettingsPageClient({
         </button>
       </div>
 
-      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-6 sm:max-w-lg">
+      <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-6 sm:max-w-lg" data-tour="settings-branding">
         <div>
           <h2 className="text-lg font-semibold text-ink">Estimator branding</h2>
           <p className="text-sm text-ink-soft">

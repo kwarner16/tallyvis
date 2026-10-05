@@ -59,7 +59,7 @@ export function PricingPageClient({ initialConfiguration }: { initialConfigurati
         </p>
       </div>
 
-      <div className="rounded-lg border border-line bg-paper-alt px-4 py-3 text-sm text-ink-soft">
+      <div className="rounded-lg border border-line bg-paper-alt px-4 py-3 text-sm text-ink-soft" data-tour="pricing-explainer">
         <span className="font-medium text-ink">What Tallyvis does:</span> identifies what the job
         involves. <span className="font-medium text-ink">What you control:</span> what that work is
         worth to your business. Tallyvis applies your rules consistently — it never decides pricing
