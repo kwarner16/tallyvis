@@ -9,15 +9,21 @@ import { cn, buttonVariants } from "@tallyvis/ui";
 import { logOutAction } from "@/lib/authActions";
 import { DashboardTourProvider } from "./tour/DashboardTourProvider";
 
+/**
+ * `tourNavId` is only set on the links the dashboard tour's "navigate"
+ * steps teach by having the user click them for real (see
+ * lib/dashboardTour/steps.ts) — it becomes `data-tour-nav="<id>"` below,
+ * a stable selector for the REAL nav link, never a tour-only duplicate.
+ */
 const NAV_LINKS = [
   { label: "Dashboard", href: "/dashboard" },
   { label: "Quotes", href: "/dashboard/quotes" },
   { label: "Job outcomes", href: "/dashboard/job-outcomes" },
-  { label: "AI Testing", href: "/dashboard/testing" },
-  { label: "Pricing", href: "/dashboard/pricing" },
-  { label: "Website", href: "/dashboard/website" },
+  { label: "AI Testing", href: "/dashboard/testing", tourNavId: "testing" },
+  { label: "Pricing", href: "/dashboard/pricing", tourNavId: "pricing" },
+  { label: "Website", href: "/dashboard/website", tourNavId: "website" },
   { label: "Billing", href: "/dashboard/billing" },
-  { label: "Settings", href: "/dashboard/settings" },
+  { label: "Settings", href: "/dashboard/settings", tourNavId: "settings" },
   { label: "Feedback", href: "/dashboard/feedback" },
 ];
 
@@ -34,6 +40,7 @@ function NavLinks({ pathname, onNavigate }: { pathname: string; onNavigate?: () 
           key={link.href}
           href={link.href}
           onClick={onNavigate}
+          data-tour-nav={link.tourNavId}
           className={cn(
             "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
             isActive(pathname, link.href)
@@ -61,7 +68,7 @@ export function DashboardShell({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <DashboardTourProvider initialStatus={tourStatus}>
+    <DashboardTourProvider initialStatus={tourStatus} mobileNavOpen={mobileOpen} onOpenMobileNav={() => setMobileOpen(true)}>
       <div className="flex min-h-screen flex-col bg-paper-alt lg:flex-row">
         {/* Desktop sidebar */}
         <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-line bg-paper px-4 py-6 lg:flex">

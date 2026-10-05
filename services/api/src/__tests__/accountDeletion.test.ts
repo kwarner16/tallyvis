@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { RawPropertyObservation } from "@tallyvis/ai";
+import type { WindowCleaningCharacteristics } from "@tallyvis/types";
 import { useTestDb } from "./testHarness";
 import { signUp } from "../services/auth";
 import { createQuote } from "../services/quotes";
@@ -7,6 +9,13 @@ import { deleteAccount, AccountDeletionError } from "../services/accountDeletion
 import { upsertSubscription } from "../repositories/subscriptions";
 import { createBillingCharge } from "../repositories/billingCharges";
 import { requestPasswordReset } from "../services/passwordReset";
+import { createCreator, getCreatorById } from "../repositories/creators";
+import { createCreatorReferral, getCreatorReferralById } from "../repositories/creatorReferrals";
+import { createCreatorCommission, getCreatorCommissionById } from "../repositories/creatorCommissions";
+import { createFeedback } from "../repositories/feedback";
+import { saveBenchmarkCase } from "../services/benchmarkCases";
+import { createSalesProspect } from "../repositories/salesProspects";
+import { createSalesCall, getSalesCallById } from "../repositories/salesCalls";
 import type { Queryable } from "../db/pg/client";
 
 const getDb = useTestDb();
@@ -103,6 +112,174 @@ describe("deleteAccount — tenant data removal", () => {
     const businessBResult = await db.query("SELECT * FROM businesses WHERE id = $1", [sessionB.businessId]);
     expect(businessBResult.rows[0]).toBeTruthy();
     expect(await countRows(db, "quotes", sessionB.businessId)).toBe(1);
+  });
+});
+
+describe("deleteAccount — 2026-10 production incident: newer tables added after this list was last updated", () => {
+  /**
+   * Reproduces the exact production failure verbatim ("update or delete
+   * on table \"businesses\" violates foreign key constraint
+   * \"creator_referrals_business_id_fkey\"") by giving a business a real
+   * creator referral + commission before deleting it — the scenario
+   * `deleteAllBusinessData` had no handling for at all until migration
+   * 0020 + this fix.
+   */
+  it("deletes a business that was referred by a Founding Creator and has a commission on file, instead of failing with a foreign-key violation", async () => {
+    const { db, session } = await setUp();
+    const creator = await createCreator(db, {
+      slug: "ben",
+      name: "Ben Creator",
+      email: "ben@creator.example",
+      platform: "youtube",
+      profileUrl: "https://youtube.com/ben",
+      status: "active",
+      commissionRateBps: 2000,
+      commissionDurationMonths: 12,
+      notes: "",
+    });
+    const referral = await createCreatorReferral(db, {
+      creatorId: creator.id,
+      businessId: session.businessId,
+      firstObservedAt: new Date().toISOString(),
+      signedUpAt: new Date().toISOString(),
+    });
+    const commission = await createCreatorCommission(db, {
+      creatorId: creator.id,
+      referralId: referral.id,
+      businessId: session.businessId,
+      stripeInvoiceId: "in_test_123",
+      collectedAmountCents: 10000,
+      commissionableAmountCents: 10000,
+      currency: "usd",
+      commissionRateBps: 2000,
+      commissionAmountCents: 2000,
+    });
+
+    // Before the fix, this threw AccountDeletionError wrapping the real
+    // Postgres FK violation — see services/accountDeletion.ts's own
+    // console.error line, which is exactly what production logged.
+    await expect(deleteAccount(db, session)).resolves.toBeUndefined();
+
+    const businessResult = await db.query("SELECT * FROM businesses WHERE id = $1", [session.businessId]);
+    expect(businessResult.rows[0]).toBeUndefined();
+
+    // The referral/commission rows are RETAINED (never deleted — see
+    // migration 0020's comment: this is Kyle's real financial/audit
+    // trail of what he owes or has paid this creator), just detached
+    // from the now-gone business.
+    const retainedReferral = await getCreatorReferralById(db, referral.id);
+    expect(retainedReferral).toBeTruthy();
+    expect(retainedReferral?.businessId).toBeNull();
+
+    const retainedCommission = await getCreatorCommissionById(db, commission.id);
+    expect(retainedCommission).toBeTruthy();
+    expect(retainedCommission?.businessId).toBeNull();
+    expect(retainedCommission?.commissionAmountCents).toBe(2000);
+    expect(retainedCommission?.stripeInvoiceId).toBe("in_test_123");
+  });
+
+  it("detaches (never deletes) a creator's own complimentary-access business link", async () => {
+    const { db, session } = await setUp();
+    const creator = await createCreator(db, {
+      slug: "founder-ben",
+      name: "Founder Ben",
+      email: "founderben@creator.example",
+      platform: "tiktok",
+      profileUrl: "https://tiktok.com/@founderben",
+      status: "active",
+      commissionRateBps: 2000,
+      commissionDurationMonths: 12,
+      notes: "",
+    });
+    await db.query("UPDATE creators SET business_id = $1 WHERE id = $2", [session.businessId, creator.id]);
+
+    await deleteAccount(db, session);
+
+    const retainedCreator = await getCreatorById(db, creator.id);
+    expect(retainedCreator).toBeTruthy();
+    expect(retainedCreator?.businessId).toBeUndefined();
+  });
+
+  it("deletes benchmark cases (internal AI-testing harness data) for the business", async () => {
+    const { db, session } = await setUp();
+    const observation: RawPropertyObservation = {
+      vertical: "window-cleaning",
+      stories: { status: "observed", value: 2, confidence: "high" },
+      windowCount: { status: "observed", value: 6, confidence: "high" },
+      windowType: { status: "observed", value: "double-hung", confidence: "high" },
+      screens: { status: "observed", value: 4, confidence: "high" },
+      tracks: { status: "observed", value: 4, confidence: "high" },
+      accessibility: { status: "observed", value: "moderate", confidence: "high" },
+      condition: { status: "observed", value: "good", confidence: "high" },
+      hardWaterStaining: { status: "observed", value: false, confidence: "high" },
+      overallConfidence: "high",
+      warnings: [],
+      evidence: { coverage: "complete", overallEvidence: "sufficient", issues: [] },
+    };
+    const characteristics: WindowCleaningCharacteristics = {
+      vertical: "window-cleaning",
+      windowCount: 6,
+      windowType: "double-hung",
+      paneCount: 0,
+      stories: 2,
+      screens: 4,
+      tracks: 4,
+      accessibility: "moderate",
+      condition: "good",
+      hardWaterStaining: false,
+      estimatedLaborHours: 1.5,
+      interiorCleaning: false,
+    };
+    await saveBenchmarkCase(db, session, {
+      testedAt: new Date().toISOString(),
+      notes: "",
+      conditions: ["clear_daylight"],
+      photoCount: 3,
+      observation,
+      reconciledCharacteristics: characteristics,
+      confirmedCharacteristics: characteristics,
+      anyUnsure: false,
+      groundTruth: {},
+    });
+    expect(await countRows(db, "benchmark_cases", session.businessId)).toBe(1);
+
+    await deleteAccount(db, session);
+
+    expect(await countRows(db, "benchmark_cases", session.businessId)).toBe(0);
+  });
+
+  it("deletes feedback submitted by the business", async () => {
+    const { db, session } = await setUp();
+    const userIdResult = await db.query<{ id: string }>("SELECT id FROM users WHERE business_id = $1", [session.businessId]);
+    const userId = userIdResult.rows[0]!.id;
+    await createFeedback(db, {
+      businessId: session.businessId,
+      userId,
+      type: "bug",
+      message: "Something broke.",
+      contactMe: false,
+    });
+    expect(await countRows(db, "feedback", session.businessId)).toBe(1);
+
+    await deleteAccount(db, session);
+
+    expect(await countRows(db, "feedback", session.businessId)).toBe(0);
+  });
+
+  it("detaches (never deletes) a sales-call record started by the deleted user — Kyle's own internal sales activity log", async () => {
+    const { db, session } = await setUp();
+    const prospect = await createSalesProspect(db, {
+      businessName: "Some Prospect LLC",
+      phone: "352-555-0100",
+      normalizedPhone: "+13525550100",
+    });
+    const call = await createSalesCall(db, prospect.id, session.userId);
+
+    await deleteAccount(db, session);
+
+    const retainedCall = await getSalesCallById(db, call.id);
+    expect(retainedCall).toBeTruthy();
+    expect(retainedCall?.startedByUserId).toBeNull();
   });
 });
 

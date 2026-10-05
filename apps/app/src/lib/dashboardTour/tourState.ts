@@ -1,5 +1,5 @@
 import type { DashboardTourStatus } from "@tallyvis/api";
-import { DASHBOARD_TOUR_STEPS } from "./steps";
+import { DASHBOARD_TOUR_STEPS, isNavigateStep } from "./steps";
 
 /**
  * Pure state transitions for the first-time dashboard tour — no
@@ -48,6 +48,25 @@ export function isLastStep(state: TourState): boolean {
 /** e.g. "3 of 8" — 1-indexed for display. */
 export function progressLabel(state: TourState): string {
   return `${Math.min(state.stepIndex, TOUR_STEP_COUNT - 1) + 1} of ${TOUR_STEP_COUNT}`;
+}
+
+/**
+ * The ONLY place a "navigate" step ever advances — deliberately pure and
+ * decoupled from any router/DOM so the actual rule ("did the real
+ * pathname become the expected one") is unit-testable on its own,
+ * independent of how that pathname change happened (a real click on the
+ * highlighted nav item, browser back/forward, a typed URL, or the user
+ * already having arrived some other way before this step even became
+ * active). An "info" step, or any pathname that doesn't match, is always
+ * a no-op — this function never navigates anything itself, only reacts
+ * to navigation that already happened.
+ */
+export function handleRouteChange(state: TourState, pathname: string): TourState {
+  if (!state.active) return state;
+  const step = DASHBOARD_TOUR_STEPS[state.stepIndex];
+  if (!step || !isNavigateStep(step)) return state;
+  if (pathname !== step.expectedRoute) return state;
+  return goNext(state);
 }
 
 /**

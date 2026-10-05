@@ -3,7 +3,16 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { DashboardTourStatus } from "@tallyvis/api";
 import { completeDashboardTourAction, skipDashboardTourAction } from "@/lib/dashboardTourActions";
-import { CLOSED_TOUR_STATE, closeTour, goBack, goNext, shouldOfferWelcomePrompt, startTour, type TourState } from "@/lib/dashboardTour/tourState";
+import {
+  CLOSED_TOUR_STATE,
+  closeTour,
+  goBack,
+  goNext,
+  handleRouteChange,
+  shouldOfferWelcomePrompt,
+  startTour,
+  type TourState,
+} from "@/lib/dashboardTour/tourState";
 import { DashboardWelcomePrompt } from "./DashboardWelcomePrompt";
 import { DashboardTourOverlay } from "./DashboardTourOverlay";
 
@@ -36,9 +45,15 @@ export function useDashboardTour(): DashboardTourContextValue {
  */
 export function DashboardTourProvider({
   initialStatus,
+  mobileNavOpen,
+  onOpenMobileNav,
   children,
 }: {
   initialStatus: DashboardTourStatus;
+  /** DashboardShell's own mobile nav drawer state — the tour never keeps a duplicate copy of this. */
+  mobileNavOpen: boolean;
+  /** Reveals the real mobile nav drawer (DashboardShell's hamburger menu) so a "navigate" step's highlighted link is actually visible/clickable — never a tour-only fake button. */
+  onOpenMobileNav: () => void;
   children: ReactNode;
 }) {
   const [tourState, setTourState] = useState<TourState>(CLOSED_TOUR_STATE);
@@ -88,6 +103,18 @@ export function DashboardTourProvider({
     persistSkip();
   }, [persistSkip]);
 
+  /** The only place a "navigate" step ever advances — see handleRouteChange's own comment. Called from DashboardTourOverlay whenever the real pathname changes, for any reason. */
+  const handlePathnameChange = useCallback(
+    (pathname: string) => {
+      setTourState((prev) => {
+        const next = handleRouteChange(prev, pathname);
+        if (prev.active && !next.active) persistComplete();
+        return next;
+      });
+    },
+    [persistComplete],
+  );
+
   const contextValue = useMemo<DashboardTourContextValue>(() => ({ restartTour }), [restartTour]);
 
   return (
@@ -97,7 +124,15 @@ export function DashboardTourProvider({
         <DashboardWelcomePrompt onStart={startFromWelcome} onDecline={declineWelcome} />
       ) : null}
       {tourState.active ? (
-        <DashboardTourOverlay state={tourState} onNext={handleNext} onBack={handleBack} onSkip={handleSkip} />
+        <DashboardTourOverlay
+          state={tourState}
+          onNext={handleNext}
+          onBack={handleBack}
+          onSkip={handleSkip}
+          onPathnameChange={handlePathnameChange}
+          mobileNavOpen={mobileNavOpen}
+          onOpenMobileNav={onOpenMobileNav}
+        />
       ) : null}
     </DashboardTourContext.Provider>
   );

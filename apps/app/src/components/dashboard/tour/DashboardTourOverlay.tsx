@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { DASHBOARD_TOUR_STEPS } from "@/lib/dashboardTour/steps";
+import { DASHBOARD_TOUR_STEPS, isNavigateStep, type TourPlacement } from "@/lib/dashboardTour/steps";
 import { isFirstStep, isLastStep, progressLabel, type TourState } from "@/lib/dashboardTour/tourState";
 import { TourCard } from "./TourCard";
 
@@ -13,12 +13,13 @@ interface TargetRect {
   height: number;
 }
 
-/** How long to keep polling for a step's target element before giving up and falling back to a centered card — generous enough for a slow data fetch on the destination page, short enough that a genuinely missing target (a renamed selector) fails visibly during development rather than hanging silently. */
+/** How long to keep polling for a step's target element before giving up and falling back to a centered card — generous enough for a slow data fetch on the destination page (or, for a "navigate" step, for the mobile nav drawer to actually open), short enough that a genuinely missing target (a renamed selector) fails visibly during development rather than hanging silently. */
 const TARGET_WAIT_TIMEOUT_MS = 4000;
 const POLL_INTERVAL_MS = 150;
 /** Mirrors DashboardShell's own desktop-sidebar breakpoint (see that component's `lg:` classes) so the tour's "desktop popover vs. mobile sheet" split matches the layout the user is actually looking at. */
 const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
 const VIEWPORT_MARGIN = 16;
+const POPOVER_WIDTH = 320;
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState(
@@ -52,14 +53,32 @@ function readRect(el: Element): TargetRect {
 }
 
 /**
- * Finds and tracks a step's target element once the tour has navigated to
- * its route. Returns `null` while still on the wrong route or still
- * waiting, and `"missing"` if the selector never resolves within the
- * timeout (a renamed/removed `data-tour` attribute, or a page that failed
- * to load) — the caller falls back to a plain centered card rather than
- * ever getting stuck.
+ * `document.querySelector` alone isn't enough for a nav link: the exact
+ * same `data-tour-nav="..."` attribute exists on BOTH the desktop
+ * sidebar's copy and the mobile drawer's copy of `NavLinks` (see
+ * DashboardShell.tsx) — only one is ever actually on screen. This picks
+ * whichever matching element currently has real layout size, so the
+ * spotlight always lands on the one the user can actually see, on either
+ * breakpoint, without the caller needing to know which DOM copy is which.
  */
-function useTourTarget(selector: string | null, onRoute: boolean, reducedMotion: boolean): TargetRect | "missing" | null {
+function queryVisibleElement(selector: string): Element | null {
+  const candidates = document.querySelectorAll(selector);
+  for (const el of candidates) {
+    const rect = el.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) return el;
+  }
+  return null;
+}
+
+/**
+ * Finds and tracks an "info" step's target element once the tour has
+ * navigated to its route. Returns `null` while still on the wrong route
+ * or still waiting, and `"missing"` if the selector never resolves
+ * within the timeout (a renamed/removed `data-tour` attribute, or a page
+ * that failed to load) — the caller falls back to a plain centered card
+ * rather than ever getting stuck.
+ */
+function useInfoTarget(selector: string | null, onRoute: boolean, reducedMotion: boolean): TargetRect | "missing" | null {
   const [discovered, setDiscovered] = useState<TargetRect | "missing" | null>(null);
 
   useEffect(() => {
@@ -71,7 +90,7 @@ function useTourTarget(selector: string | null, onRoute: boolean, reducedMotion:
 
     function poll() {
       if (cancelled) return;
-      const el = document.querySelector(targetSelector);
+      const el = queryVisibleElement(targetSelector);
       if (el) {
         el.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
         window.setTimeout(() => {
@@ -90,7 +109,7 @@ function useTourTarget(selector: string | null, onRoute: boolean, reducedMotion:
     poll();
 
     function reMeasure() {
-      const el = document.querySelector(targetSelector);
+      const el = queryVisibleElement(targetSelector);
       if (el) setDiscovered(readRect(el));
     }
     window.addEventListener("scroll", reMeasure, true);
@@ -107,68 +126,94 @@ function useTourTarget(selector: string | null, onRoute: boolean, reducedMotion:
   return discovered;
 }
 
-export function DashboardTourOverlay({
-  state,
-  onNext,
-  onBack,
-  onSkip,
-}: {
-  state: TourState;
-  onNext: () => void;
-  onBack: () => void;
-  onSkip: () => void;
-}) {
-  const pathname = usePathname();
-  const router = useRouter();
-  const step = DASHBOARD_TOUR_STEPS[state.stepIndex];
-  const reducedMotion = usePrefersReducedMotion();
-  const isDesktop = useIsDesktop();
-
-  const onRoute = pathname === step?.route;
+/**
+ * Finds and tracks a "navigate" step's real nav link — unlike
+ * `useInfoTarget`, this never gates on being on a particular route (nav
+ * links exist on every dashboard page) and, on mobile, asks DashboardShell
+ * to open its real nav drawer (`onOpenMobileNav`) if the link isn't
+ * visible yet rather than ever faking one.
+ */
+function useNavTarget(
+  selector: string,
+  active: boolean,
+  isDesktop: boolean,
+  mobileNavOpen: boolean,
+  onOpenMobileNav: () => void,
+  reducedMotion: boolean,
+): TargetRect | "missing" | null {
+  const [discovered, setDiscovered] = useState<TargetRect | "missing" | null>(null);
 
   useEffect(() => {
-    if (step && !onRoute) router.push(step.route);
-  }, [step, onRoute, router]);
+    if (!active) return;
 
-  const rect = useTourTarget(step?.target ?? null, onRoute, reducedMotion);
+    let cancelled = false;
+    let elapsed = 0;
+    let askedToOpenMobileNav = false;
 
-  if (!step) return null;
+    function poll() {
+      if (cancelled) return;
+      const el = queryVisibleElement(selector);
+      if (el) {
+        el.scrollIntoView({ block: "center", behavior: reducedMotion ? "auto" : "smooth" });
+        window.setTimeout(() => {
+          if (cancelled) return;
+          setDiscovered(readRect(el));
+        }, reducedMotion ? 0 : 300);
+        return;
+      }
+      if (!isDesktop && !mobileNavOpen && !askedToOpenMobileNav) {
+        askedToOpenMobileNav = true;
+        onOpenMobileNav();
+      }
+      elapsed += POLL_INTERVAL_MS;
+      if (elapsed >= TARGET_WAIT_TIMEOUT_MS) {
+        setDiscovered("missing");
+        return;
+      }
+      window.setTimeout(poll, POLL_INTERVAL_MS);
+    }
+    poll();
 
-  // Still navigating to this step's page — render a minimal backdrop
-  // rather than a mispositioned spotlight against the page we're leaving.
-  if (!onRoute) {
-    return (
-      <div className="fixed inset-0 z-50 bg-ink/20" aria-hidden="true">
-        <span className="sr-only">Loading the next part of the tour…</span>
-      </div>
-    );
-  }
+    function reMeasure() {
+      const el = queryVisibleElement(selector);
+      if (el) setDiscovered(readRect(el));
+    }
+    window.addEventListener("scroll", reMeasure, true);
+    window.addEventListener("resize", reMeasure);
 
-  const hasSpotlight = Boolean(step.target) && rect !== null && rect !== "missing";
-  const targetRect = hasSpotlight ? (rect as TargetRect) : null;
+    return () => {
+      cancelled = true;
+      window.removeEventListener("scroll", reMeasure, true);
+      window.removeEventListener("resize", reMeasure);
+    };
+  }, [selector, active, isDesktop, mobileNavOpen, onOpenMobileNav, reducedMotion]);
 
-  const nextLabel = isLastStep(state) ? "Finish" : "Next";
-  const card = (
-    <TourCard
-      title={step.title}
-      body={step.body}
-      progressLabel={progressLabel(state)}
-      onNext={onNext}
-      nextLabel={nextLabel}
-      onBack={isFirstStep(state) ? undefined : onBack}
-      onSkip={onSkip}
-      onClose={onSkip}
-    />
-  );
+  if (!active) return null;
+  return discovered;
+}
 
-  // No target at all (the centered "Finish" step), or the target never
-  // showed up on the page — both degrade to the same centered treatment.
-  if (!targetRect) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-        {card}
-      </div>
-    );
+/**
+ * Shared spotlight + positioned-card layout for every step, info or
+ * navigate alike — only `placement` and whether a target was ever found
+ * differ. `placement: "right"` is navigate-step-only (a sidebar link's
+ * natural tooltip direction); info steps only ever use "top"/"bottom"/
+ * "center".
+ */
+function TourSpotlight({
+  targetRect,
+  placement,
+  isDesktop,
+  reducedMotion,
+  card,
+}: {
+  targetRect: TargetRect | null;
+  placement: TourPlacement | "right";
+  isDesktop: boolean;
+  reducedMotion: boolean;
+  card: ReactNode;
+}) {
+  if (!targetRect || placement === "center") {
+    return <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">{card}</div>;
   }
 
   const spotlightStyle = {
@@ -183,10 +228,10 @@ export function DashboardTourOverlay({
   };
 
   if (!isDesktop) {
-    // Mobile: a highlight ring around the target (via the box-shadow
-    // trick above, which dims everything OUTSIDE the ring and leaves the
-    // target itself uncovered) plus a bottom sheet — never a desktop-sized
-    // popover squeezed into a small screen.
+    // Mobile: the spotlight ring (via the box-shadow trick above, which
+    // dims everything OUTSIDE the ring and leaves the target itself
+    // uncovered) plus the existing bottom-sheet pattern — never a
+    // desktop-sized popover squeezed into a small screen.
     return (
       <>
         <div className="pointer-events-none fixed inset-0 z-50" style={spotlightStyle} aria-hidden="true" />
@@ -197,22 +242,152 @@ export function DashboardTourOverlay({
     );
   }
 
-  const placement = step.placement === "top" ? "top" : "bottom";
-  const popoverWidth = 320;
-  const desiredLeft = targetRect.left + targetRect.width / 2 - popoverWidth / 2;
-  const left = Math.min(
-    Math.max(desiredLeft, VIEWPORT_MARGIN),
-    (typeof window !== "undefined" ? window.innerWidth : popoverWidth + VIEWPORT_MARGIN * 2) - popoverWidth - VIEWPORT_MARGIN,
-  );
-  const top = placement === "bottom" ? targetRect.top + targetRect.height + 16 : undefined;
-  const bottom = placement === "top" ? (typeof window !== "undefined" ? window.innerHeight - targetRect.top + 16 : undefined) : undefined;
+  let left: number;
+  let top: number | undefined;
+  let bottom: number | undefined;
+
+  if (placement === "right") {
+    left = Math.min(
+      targetRect.left + targetRect.width + 16,
+      (typeof window !== "undefined" ? window.innerWidth : POPOVER_WIDTH + VIEWPORT_MARGIN * 2) - POPOVER_WIDTH - VIEWPORT_MARGIN,
+    );
+    top = Math.max(targetRect.top, VIEWPORT_MARGIN);
+  } else {
+    const desiredLeft = targetRect.left + targetRect.width / 2 - POPOVER_WIDTH / 2;
+    left = Math.min(
+      Math.max(desiredLeft, VIEWPORT_MARGIN),
+      (typeof window !== "undefined" ? window.innerWidth : POPOVER_WIDTH + VIEWPORT_MARGIN * 2) - POPOVER_WIDTH - VIEWPORT_MARGIN,
+    );
+    top = placement === "bottom" ? targetRect.top + targetRect.height + 16 : undefined;
+    bottom = placement === "top" ? (typeof window !== "undefined" ? window.innerHeight - targetRect.top + 16 : undefined) : undefined;
+  }
 
   return (
     <>
       <div className="pointer-events-none fixed inset-0 z-50" style={spotlightStyle} aria-hidden="true" />
-      <div className="fixed z-50" style={{ left, top, bottom, width: popoverWidth }}>
+      <div className="fixed z-50" style={{ left, top, bottom, width: POPOVER_WIDTH }}>
         {card}
       </div>
     </>
+  );
+}
+
+export function DashboardTourOverlay({
+  state,
+  onNext,
+  onBack,
+  onSkip,
+  onPathnameChange,
+  mobileNavOpen,
+  onOpenMobileNav,
+}: {
+  state: TourState;
+  onNext: () => void;
+  onBack: () => void;
+  onSkip: () => void;
+  onPathnameChange: (pathname: string) => void;
+  mobileNavOpen: boolean;
+  onOpenMobileNav: () => void;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const step = DASHBOARD_TOUR_STEPS[state.stepIndex];
+  const reducedMotion = usePrefersReducedMotion();
+  const isDesktop = useIsDesktop();
+  const navigateStep = step && isNavigateStep(step) ? step : undefined;
+  const infoStep = step && !isNavigateStep(step) ? step : undefined;
+
+  // The ONLY place a real route change is observed — never acted on by
+  // auto-navigating anything; see handleRouteChange's own comment for why
+  // this covers a real nav-item click, browser back/forward, or a typed
+  // URL identically.
+  useEffect(() => {
+    if (pathname) onPathnameChange(pathname);
+  }, [pathname, onPathnameChange]);
+
+  const onRoute = pathname === infoStep?.route;
+
+  // "info" steps alone auto-navigate — a "navigate" step's entire point
+  // is that the user clicks the real nav item themselves (see
+  // lib/dashboardTour/steps.ts's own comment); this must never
+  // router.push for one.
+  useEffect(() => {
+    if (infoStep && !onRoute) router.push(infoStep.route);
+  }, [infoStep, onRoute, router]);
+
+  const infoRect = useInfoTarget(infoStep?.target ?? null, onRoute, reducedMotion);
+  const navRect = useNavTarget(
+    navigateStep?.navTarget ?? "",
+    Boolean(navigateStep),
+    isDesktop,
+    mobileNavOpen,
+    onOpenMobileNav,
+    reducedMotion,
+  );
+
+  if (!step) return null;
+
+  if (navigateStep) {
+    const hasSpotlight = navRect !== null && navRect !== "missing";
+    const card = (
+      <TourCard
+        title={navigateStep.title}
+        body={navigateStep.body}
+        progressLabel={progressLabel(state)}
+        onBack={isFirstStep(state) ? undefined : onBack}
+        onSkip={onSkip}
+        onClose={onSkip}
+      />
+    );
+    return (
+      <TourSpotlight
+        targetRect={hasSpotlight ? (navRect as TargetRect) : null}
+        placement={isDesktop ? "right" : "bottom"}
+        isDesktop={isDesktop}
+        reducedMotion={reducedMotion}
+        card={card}
+      />
+    );
+  }
+
+  // Unreachable in practice (every step is either a navigateStep, handled
+  // above, or an infoStep) — satisfies TypeScript's narrowing without a
+  // non-null assertion.
+  if (!infoStep) return null;
+
+  // Still navigating to this "info" step's page — render a minimal
+  // backdrop rather than a mispositioned spotlight against the page
+  // we're leaving.
+  if (!onRoute) {
+    return (
+      <div className="fixed inset-0 z-50 bg-ink/20" aria-hidden="true">
+        <span className="sr-only">Loading the next part of the tour…</span>
+      </div>
+    );
+  }
+
+  const hasSpotlight = Boolean(infoStep.target) && infoRect !== null && infoRect !== "missing";
+  const nextLabel = isLastStep(state) ? "Finish" : "Next";
+  const card = (
+    <TourCard
+      title={infoStep.title}
+      body={infoStep.body}
+      progressLabel={progressLabel(state)}
+      onNext={onNext}
+      nextLabel={nextLabel}
+      onBack={isFirstStep(state) ? undefined : onBack}
+      onSkip={onSkip}
+      onClose={onSkip}
+    />
+  );
+
+  return (
+    <TourSpotlight
+      targetRect={hasSpotlight ? (infoRect as TargetRect) : null}
+      placement={infoStep.placement}
+      isDesktop={isDesktop}
+      reducedMotion={reducedMotion}
+      card={card}
+    />
   );
 }

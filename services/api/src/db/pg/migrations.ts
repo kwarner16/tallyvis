@@ -40,4 +40,5 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   "0017_sales_call_tracker.sql",
   "0018_creator_outreach.sql",
   "0019_dashboard_tour.sql",
+  "0020_account_deletion_fk_fix.sql",
 ];
