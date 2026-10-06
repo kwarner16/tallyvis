@@ -34,6 +34,22 @@ import type { Queryable } from "../db/pg/client";
  * simple equality match; `sessions` happens to also carry `business_id`
  * (a deliberate denormalization from Phase 9), so it doesn't need one.
  *
+ * Autonomous Growth Engine integration (see
+ * docs/decisions/0046-autonomous-growth-engine.md): a sales
+ * `growth_leads` row can end up pointing at this business two ways — an
+ * admin's manual `linkGrowthLeadToExistingBusinessAdmin`, or the fully
+ * automatic email-match `attributeGrowthLeadOnBusinessSignup` every new
+ * signup runs through — so this is not a rare admin-only edge case.
+ * `growth_leads.converted_business_id` is the SAME "detach, never
+ * delete" treatment as `creator_referrals`/`creator_commissions` above —
+ * it is the growth engine's own operational attribution history, kept
+ * even once the business it converted is gone. The various
+ * `*_by_user_id`/`actor_user_id` audit columns across the growth tables
+ * (and `creator_applications.reviewed_by_user_id`) get the exact same
+ * `sales_calls.started_by_user_id` treatment, for the same reason: an
+ * admin user's own account living in a `business_id`-owned `users` row
+ * must never block that business's deletion.
+ *
  * Callers are responsible for wrapping this in a transaction (`db` should
  * be a `withTransaction()` callback's `tx`, not the bare pool) and for any
  * Stripe-side cancellation that must happen BEFORE this runs — see
@@ -41,12 +57,33 @@ import type { Queryable } from "../db/pg/client";
  */
 export async function deleteAllBusinessData(db: Queryable, businessId: string): Promise<void> {
   // Detach retained audit/financial records FIRST (while `users` still
-  // exists, for the sales_calls subquery below) — never delete these.
+  // exists, for the sales_calls/growth subqueries below) — never delete these.
   await db.query(`UPDATE creators SET business_id = NULL WHERE business_id = $1`, [businessId]);
   await db.query(`UPDATE creator_referrals SET business_id = NULL WHERE business_id = $1`, [businessId]);
   await db.query(`UPDATE creator_commissions SET business_id = NULL WHERE business_id = $1`, [businessId]);
   await db.query(
     `UPDATE sales_calls SET started_by_user_id = NULL WHERE started_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(`UPDATE growth_leads SET converted_business_id = NULL WHERE converted_business_id = $1`, [businessId]);
+  await db.query(
+    `UPDATE creator_applications SET reviewed_by_user_id = NULL WHERE reviewed_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_deliverability_checks SET checked_by_user_id = NULL WHERE checked_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_settings SET kill_switch_set_by_user_id = NULL WHERE kill_switch_set_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_audit_log SET actor_user_id = NULL WHERE actor_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_sending_accounts SET connected_by_user_id = NULL WHERE connected_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
   );
 

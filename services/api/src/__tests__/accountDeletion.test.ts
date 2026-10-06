@@ -16,6 +16,8 @@ import { createFeedback } from "../repositories/feedback";
 import { saveBenchmarkCase } from "../services/benchmarkCases";
 import { createSalesProspect } from "../repositories/salesProspects";
 import { createSalesCall, getSalesCallById } from "../repositories/salesCalls";
+import { createGrowthLead, getGrowthLeadById, markGrowthLeadConvertedToBusiness } from "../repositories/growthLeads";
+import { recordGrowthAuditLogEntry, listRecentGrowthAuditLogEntries } from "../repositories/growthAuditLog";
 import type { Queryable } from "../db/pg/client";
 
 const getDb = useTestDb();
@@ -306,6 +308,50 @@ describe("deleteAccount — 2026-10 production incident: newer tables added afte
     const retainedCall = await getSalesCallById(db, call.id);
     expect(retainedCall).toBeTruthy();
     expect(retainedCall?.startedByUserId).toBeNull();
+  });
+
+  /**
+   * Autonomous Growth Engine integration: `growth_leads.converted_business_id`
+   * is a nullable FK to `businesses(id)` with no ON DELETE action, so it
+   * blocks deletion exactly like `creator_referrals_business_id_fkey` did
+   * for the production incident above — and this path is NOT a rare
+   * admin-only edge case: `attributeGrowthLeadOnBusinessSignup` runs on
+   * every signup and links automatically on an email match.
+   */
+  it("deletes a business that a growth-engine sales lead converted into, instead of failing with a foreign-key violation", async () => {
+    const email = "owner@converted-lead.example";
+    const { db, session } = await setUp(email);
+    const lead = await createGrowthLead(db, { leadType: "sales", companyName: "Converted Lead Co", domain: "converted-lead.example" });
+    const linked = await markGrowthLeadConvertedToBusiness(db, lead.id, session.businessId);
+    expect(linked?.convertedBusinessId).toBe(session.businessId);
+
+    await expect(deleteAccount(db, session)).resolves.toBeUndefined();
+
+    const businessResult = await db.query("SELECT * FROM businesses WHERE id = $1", [session.businessId]);
+    expect(businessResult.rows[0]).toBeUndefined();
+
+    const retainedLead = await getGrowthLeadById(db, lead.id);
+    expect(retainedLead).toBeTruthy();
+    expect(retainedLead?.convertedBusinessId).toBeUndefined();
+  });
+
+  it("detaches (never deletes) a growth-engine audit-log entry recorded by the deleted user", async () => {
+    const { db, session } = await setUp();
+    const lead = await createGrowthLead(db, { leadType: "sales", companyName: "Audit Co", domain: "audit-co.example" });
+    const entry = await recordGrowthAuditLogEntry(db, {
+      eventType: "converted",
+      actorUserId: session.userId,
+      targetType: "growth_lead",
+      targetId: lead.id,
+      details: { method: "manual" },
+    });
+
+    await deleteAccount(db, session);
+
+    const retainedEntries = await listRecentGrowthAuditLogEntries(db);
+    const retainedEntry = retainedEntries.find((e) => e.id === entry.id);
+    expect(retainedEntry).toBeTruthy();
+    expect(retainedEntry?.actorUserId).toBeUndefined();
   });
 });
 

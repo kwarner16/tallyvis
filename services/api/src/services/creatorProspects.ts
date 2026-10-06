@@ -63,7 +63,8 @@ function clean(value: string | undefined, maxLength: number): string | undefined
   return trimmed.slice(0, maxLength);
 }
 
-function parseFollowersApprox(raw: string | undefined): number | undefined {
+/** Tolerates a "K"/"M" suffix (`"42K"` -> `42000`) — shared with `services/creatorApplications.ts`'s identical public-form field, rather than re-implementing the same parsing twice. */
+export function parseFollowersApprox(raw: string | undefined): number | undefined {
   if (!raw) return undefined;
   const trimmed = raw.trim().toLowerCase();
   const match = /^([\d.]+)\s*([km]?)$/.exec(trimmed);

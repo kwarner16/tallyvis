@@ -13,9 +13,11 @@
     "seed": "tsx src/db/seed.ts",
     "waive-installation": "tsx src/db/waiveInstallation.ts",
     "grant-admin": "tsx src/db/grantAdmin.ts",
-    "reconcile-provider-status": "tsx src/db/reconcileProviderStatus.ts"
+    "reconcile-provider-status": "tsx src/db/reconcileProviderStatus.ts",
+    "growth:process-jobs": "tsx src/db/processGrowthJobs.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^0.127.0",
     "@tallyvis/ai": "workspace:*",
     "@tallyvis/config": "workspace:*",
     "@tallyvis/pricing": "workspace:*",

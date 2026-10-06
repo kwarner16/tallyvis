@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Container, Eyebrow, SectionHeading } from "@tallyvis/ui";
-import { CreatorApplicationForm } from "@/components/CreatorApplicationForm";
+import { CREATOR_JOIN_URL } from "@/lib/urls";
 
 const PATH = "/creators";
 const TITLE = "Founding Creator Program";
@@ -54,8 +54,11 @@ export default function CreatorsPage() {
               For creators who educate window-cleaning and home-service business owners — partner with TallyVis,
               share your link, and earn a 20% recurring commission on each referred customer&rsquo;s first 12 months.
             </p>
-            <a href="#apply" className="rounded-lg bg-accent-strong px-6 py-3 text-sm font-semibold text-paper transition-colors hover:bg-accent-strong-hover">
-              Apply to the program
+            <a
+              href={CREATOR_JOIN_URL}
+              className="rounded-lg bg-accent-strong px-6 py-3 text-sm font-semibold text-paper transition-colors hover:bg-accent-strong-hover"
+            >
+              Become a Founding Creator
             </a>
           </div>
         </Container>
@@ -89,15 +92,26 @@ export default function CreatorsPage() {
       </section>
 
       <section id="apply" className="bg-paper-alt py-16 sm:py-24">
-        <Container className="mx-auto flex max-w-lg flex-col gap-8">
-          <div className="flex flex-col gap-3 text-center">
-            <Eyebrow>Apply</Eyebrow>
-            <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Join the program</h2>
-            <p className="text-base leading-relaxed text-ink-soft">
-              Tell us about your audience — Kyle reviews every application personally.
-            </p>
-          </div>
-          <CreatorApplicationForm />
+        <Container className="mx-auto flex max-w-lg flex-col gap-6 text-center">
+          <Eyebrow className="mx-auto">Apply</Eyebrow>
+          <h2 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">Join the program</h2>
+          <p className="text-base leading-relaxed text-ink-soft">
+            Tell us about your audience — Kyle reviews every application personally. Acceptance isn&rsquo;t
+            guaranteed and Founding Creator availability may be limited, but it only takes a few minutes to apply.
+          </p>
+          <a
+            href={CREATOR_JOIN_URL}
+            className="mx-auto rounded-lg bg-accent-strong px-6 py-3 text-sm font-semibold text-paper transition-colors hover:bg-accent-strong-hover"
+          >
+            Become a Founding Creator
+          </a>
+          <p className="text-xs text-ink-faint">
+            Questions first? Reach out directly at{" "}
+            <a href="mailto:kyle@tallyvis.com" className="font-medium text-accent-strong hover:underline">
+              kyle@tallyvis.com
+            </a>
+            .
+          </p>
         </Container>
       </section>
     </>

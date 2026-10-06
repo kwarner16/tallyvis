@@ -20,3 +20,17 @@ export const GOOGLE_OAUTH_STATE_COOKIE = "tallyvis_google_oauth_state";
 export const GOOGLE_OAUTH_NONCE_COOKIE = "tallyvis_google_oauth_nonce";
 export const GOOGLE_OAUTH_VERIFIER_COOKIE = "tallyvis_google_oauth_verifier";
 export const GOOGLE_OAUTH_COOKIE_MAX_AGE_SECONDS = 10 * 60;
+
+/**
+ * Autonomous Growth Engine, Phase 2 (see
+ * docs/decisions/0047-growth-engine-phase-2-providers.md) — a
+ * deliberately SEPARATE set of transient cookies for the Gmail-send/
+ * reply-scoped OAuth connect flow (`/api/growth/gmail-oauth/{start,
+ * callback}`), never shared with the sign-in flow's cookies above.
+ * Also carries which `sendingAccountId` this connection attempt is
+ * for, since (unlike sign-in) this flow is always initiated from an
+ * already-authenticated admin page for one specific account.
+ */
+export const GROWTH_GMAIL_OAUTH_STATE_COOKIE = "tallyvis_growth_gmail_oauth_state";
+export const GROWTH_GMAIL_OAUTH_VERIFIER_COOKIE = "tallyvis_growth_gmail_oauth_verifier";
+export const GROWTH_GMAIL_OAUTH_ACCOUNT_COOKIE = "tallyvis_growth_gmail_oauth_account";

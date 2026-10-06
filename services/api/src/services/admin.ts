@@ -25,6 +25,7 @@ import type {
   AdminQuoteCounts,
   AdminRecentEventRow,
 } from "../repositories/admin";
+import { countPendingCreatorApplications } from "../repositories/creatorApplications";
 
 /**
  * Business logic for the internal TallyVis CEO/Admin dashboard (see
@@ -220,6 +221,10 @@ export interface AdminOverview {
     quotesByDay: { date: string; count: number }[];
   };
   recentActivity: AdminRecentEventRow[];
+  /** Founding Creator Applications V1 (see docs/decisions/0045-creator-applications.md) — the one number this feature's brief says must be impossible for Kyle to miss. */
+  creatorApplications: {
+    pending: number;
+  };
 }
 
 const GROWTH_WINDOW_DAYS = 30;
@@ -242,6 +247,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
     businessTimestamps,
     quoteTimestamps,
     recentActivityRaw,
+    pendingCreatorApplications,
   ] = await Promise.all([
     adminRepo.getBusinessCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
     adminRepo.listBusinessActivationTimestamps(db),
@@ -251,6 +257,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
     adminRepo.listBusinessCreatedAtSince(db, thirtyDaysAgoIso),
     adminRepo.listQuoteCreatedAtSince(db, thirtyDaysAgoIso),
     adminRepo.listRecentActivityEvents(db, ACTIVITY_LIMIT_PER_KIND),
+    countPendingCreatorApplications(db),
   ]);
 
   const activation = calculateActivationSummary(activationRows);
@@ -281,6 +288,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
       quotesByDay: bucketByDay(quoteTimestamps, GROWTH_WINDOW_DAYS, now),
     },
     recentActivity,
+    creatorApplications: { pending: pendingCreatorApplications },
   };
 }
 

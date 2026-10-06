@@ -87,6 +87,22 @@ export default async function AdminOverviewPage() {
       </section>
 
       <section className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-faint">Creator applications</h2>
+          <Link href="/admin/creators/applications" className={buttonVariants({ variant: "outline" })}>
+            Review applications →
+          </Link>
+        </div>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <MetricCard
+            label="Pending creator applications"
+            value={String(overview.creatorApplications.pending)}
+            sublabel={overview.creatorApplications.pending > 0 ? "Someone is waiting on a decision — see /admin/creators/applications" : undefined}
+          />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-faint">Product usage</h2>
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           <MetricCard label="Total quotes" value={String(overview.quotes.total)} />

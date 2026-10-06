@@ -49,4 +49,14 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   // attribution's migration moved to 0022 here, in its SQL filename, and
   // in docs/decisions/0044-acquisition-attribution.md.
   "0022_acquisition_attribution.sql",
+  // Renumbered from 0021-0025 to 0023-0027 during
+  // integration/growth-engine-v2: wip/pre-growth-main-changes (built from
+  // an older main commit) independently claimed 0021-0025, which now
+  // collide with 0021/0022 above. Renumbered sequentially after them; see
+  // docs/decisions/0045 through 0048.
+  "0023_creator_applications.sql",
+  "0024_growth_leads_campaigns.sql",
+  "0025_growth_sending_and_jobs.sql",
+  "0026_growth_suppression_replies_settings.sql",
+  "0027_growth_provider_integration.sql",
 ];
