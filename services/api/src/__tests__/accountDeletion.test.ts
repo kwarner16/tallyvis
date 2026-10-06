@@ -3,7 +3,7 @@ import type { RawPropertyObservation } from "@tallyvis/ai";
 import type { WindowCleaningCharacteristics } from "@tallyvis/types";
 import { useTestDb } from "./testHarness";
 import { signUp } from "../services/auth";
-import { createQuote } from "../services/quotes";
+import { createQuote, createQuotePublic } from "../services/quotes";
 import { generateShareLink } from "../services/quoteSharing";
 import { deleteAccount, AccountDeletionError } from "../services/accountDeletion";
 import { upsertSubscription } from "../repositories/subscriptions";
@@ -264,6 +264,32 @@ describe("deleteAccount — 2026-10 production incident: newer tables added afte
     await deleteAccount(db, session);
 
     expect(await countRows(db, "feedback", session.businessId)).toBe(0);
+  });
+
+  it("deletes a business with marketing acquisition attribution and a stamped activation, instead of failing with a foreign-key violation (integration/autonomous-growth: feature/self-serve-activation's activated_at + feature/seo-growth-engine's business_acquisition, merged together for the first time here)", async () => {
+    const { db, session } = await setUp();
+
+    // Every signUp call writes a business_acquisition row automatically
+    // (even an untagged "direct" one — see attributeAcquisition's own
+    // "ALWAYS writes a row" contract), so this scenario is actually the
+    // default case post-merge, not a rare edge case.
+    expect(await countRows(db, "business_acquisition", session.businessId)).toBe(1);
+
+    await createQuotePublic(db, session.businessId, sampleQuoteInput());
+    const activated = await db.query<{ activated_at: string | null }>("SELECT activated_at FROM businesses WHERE id = $1", [
+      session.businessId,
+    ]);
+    expect(activated.rows[0]!.activated_at).toBeTruthy();
+
+    await expect(deleteAccount(db, session)).resolves.toBeUndefined();
+
+    const businessResult = await db.query("SELECT * FROM businesses WHERE id = $1", [session.businessId]);
+    expect(businessResult.rows[0]).toBeUndefined();
+
+    // business_acquisition is plain marketing analytics, not a
+    // financial/audit record — deleted outright, unlike
+    // creator_referrals/creator_commissions above.
+    expect(await countRows(db, "business_acquisition", session.businessId)).toBe(0);
   });
 
   it("detaches (never deletes) a sales-call record started by the deleted user — Kyle's own internal sales activity log", async () => {

@@ -111,33 +111,33 @@ export async function getBusinessAcquisitionByBusinessId(db: Queryable, business
 
 /**
  * One flat row per attributed business, left-joined with that business's
- * current subscription (if any) — the same "fetch flat rows, reduce in
- * JS" shape `listReferralSubscriptionRows` already established for an
- * identical admin-reporting need. `status` is `null` when the business has
- * never started a subscription.
- *
- * Deliberately does NOT join `businesses.activated_at`: that column does
- * not exist on this branch yet (see feature/self-serve-activation,
- * not merged as of this writing). Once it lands, adding
- * `b.activated_at AS activated_at` to the SELECT below is the only change
- * needed for the admin view to show real activation rates — no change to
- * this table or to how rows are written.
+ * current subscription (if any) and its `activated_at` (from
+ * feature/self-serve-activation, merged into this same branch) — the
+ * same "fetch flat rows, reduce in JS" shape `listReferralSubscriptionRows`
+ * already established for an identical admin-reporting need. `status` is
+ * `null` when the business has never started a subscription; `activatedAt`
+ * is `null` when the business has never completed a real public-estimator
+ * quote submission (see `markBusinessActivated`'s own comment — never
+ * derived here, only read).
  */
 export interface AcquisitionSummaryRow {
   businessId: string;
   source: string;
   subscriptionStatus: string | null;
+  activatedAt: string | null;
 }
 
 export async function listAcquisitionSummaryRows(db: Queryable): Promise<AcquisitionSummaryRow[]> {
-  const result = await db.query<{ business_id: string; source: string; status: string | null }>(
-    `SELECT a.business_id, a.source, s.status
+  const result = await db.query<{ business_id: string; source: string; status: string | null; activated_at: string | null }>(
+    `SELECT a.business_id, a.source, s.status, b.activated_at
      FROM business_acquisition a
+     JOIN businesses b ON b.id = a.business_id
      LEFT JOIN subscriptions s ON s.business_id = a.business_id`,
   );
   return result.rows.map((row) => ({
     businessId: row.business_id,
     source: row.source,
     subscriptionStatus: row.status,
+    activatedAt: row.activated_at,
   }));
 }
