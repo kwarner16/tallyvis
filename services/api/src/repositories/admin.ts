@@ -47,6 +47,29 @@ export async function getBusinessCounts(
   };
 }
 
+/**
+ * Every business's `created_at`/`activated_at` pair, for
+ * `services/admin.ts`'s `getActivationSummary` to compute counts/rate/
+ * median time-to-activation in JS — same "derive from existing timestamp
+ * columns, compute in the service layer" shape `bucketByDay` already
+ * uses below, rather than a SQL-side percentile function this schema's
+ * conventions don't otherwise use. Table-scan, no filter — acceptable at
+ * current (and foreseeable near-term) business counts; revisit if this
+ * table ever grows large enough to matter.
+ */
+export interface AdminActivationRow {
+  businessId: string;
+  createdAt: string;
+  activatedAt: string | null;
+}
+
+export async function listBusinessActivationTimestamps(db: Queryable): Promise<AdminActivationRow[]> {
+  const result = await db.query<{ id: string; created_at: string; activated_at: string | null }>(
+    `SELECT id, created_at, activated_at FROM businesses`,
+  );
+  return result.rows.map((r) => ({ businessId: r.id, createdAt: r.created_at, activatedAt: r.activated_at }));
+}
+
 export interface AdminQuoteCounts {
   total: number;
   last7Days: number;
@@ -112,7 +135,14 @@ export async function listQuoteCreatedAtSince(db: Queryable, sinceIso: string): 
 }
 
 export interface AdminRecentEventRow {
-  kind: "business_signed_up" | "subscription_started" | "subscription_canceled" | "quote_created" | "quote_accepted" | "quote_declined";
+  kind:
+    | "business_signed_up"
+    | "business_activated"
+    | "subscription_started"
+    | "subscription_canceled"
+    | "quote_created"
+    | "quote_accepted"
+    | "quote_declined";
   occurredAt: string;
   businessId: string;
   businessName: string;
@@ -131,6 +161,10 @@ export interface AdminRecentEventRow {
 export async function listRecentActivityEvents(db: Queryable, limitPerKind: number): Promise<AdminRecentEventRow[]> {
   const businessSignups = await db.query<{ id: string; name: string; created_at: string }>(
     `SELECT id, name, created_at FROM businesses ORDER BY created_at DESC LIMIT $1`,
+    [limitPerKind],
+  );
+  const businessesActivated = await db.query<{ id: string; name: string; activated_at: string }>(
+    `SELECT id, name, activated_at FROM businesses WHERE activated_at IS NOT NULL ORDER BY activated_at DESC LIMIT $1`,
     [limitPerKind],
   );
   const subscriptionsStarted = await db.query<{ business_id: string; business_name: string; created_at: string; plan_id: string }>(
@@ -171,6 +205,12 @@ export async function listRecentActivityEvents(db: Queryable, limitPerKind: numb
     ...businessSignups.rows.map((r) => ({
       kind: "business_signed_up" as const,
       occurredAt: r.created_at,
+      businessId: r.id,
+      businessName: r.name,
+    })),
+    ...businessesActivated.rows.map((r) => ({
+      kind: "business_activated" as const,
+      occurredAt: r.activated_at,
       businessId: r.id,
       businessName: r.name,
     })),

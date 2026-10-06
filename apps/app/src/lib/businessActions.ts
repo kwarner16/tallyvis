@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import type { Business } from "@tallyvis/types";
 import {
   completeOnboarding,
+  getCurrentBusiness,
   setPassword,
   updateCurrentBusiness,
   updateSmsNotificationSettings,
@@ -85,5 +86,23 @@ export async function setPasswordAction(newPassword: string): Promise<ActionResu
     return { ok: true, data: null };
   } catch (err) {
     return { ok: false, message: err instanceof Error ? err.message : "Could not set a password." };
+  }
+}
+
+/**
+ * One-shot, user-triggered re-check of `embedLastSeenAt` for the Website
+ * install page's "Check installation status" button — deliberately NOT
+ * polling. The page is server-rendered with whatever status was true at
+ * load time; this lets a business get a fresh answer right after testing
+ * their embed without a full page reload, with no background timer or
+ * new infrastructure.
+ */
+export async function checkWebsiteInstallStatusAction(): Promise<ActionResult<Business>> {
+  const { db, session } = await requireContext();
+  try {
+    const business = await getCurrentBusiness(db, session);
+    return { ok: true, data: business };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : "Could not check installation status." };
   }
 }

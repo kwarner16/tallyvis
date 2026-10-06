@@ -36,6 +36,12 @@ export {
 } from "./services/business";
 
 export {
+  getActivationStatus,
+  type ActivationStatus,
+  type OnboardingProgress,
+} from "./services/activation";
+
+export {
   listCustomers,
   getCustomer,
   findOrCreateCustomer,
@@ -222,8 +228,10 @@ export {
   listSubscriptionsAdmin,
   listRecentActivityAdmin,
   calculateMrrBreakdown,
+  calculateActivationSummary,
   isSubscriptionPastDue,
   type AdminOverview,
+  type AdminActivationSummary,
   type AdminSubscriptionStatusCounts,
   type AdminBusinessListResult,
   type ListBusinessesAdminInput,
@@ -233,6 +241,7 @@ export {
 } from "./services/admin";
 export type {
   AdminBusinessCounts,
+  AdminActivationRow,
   AdminQuoteCounts,
   AdminBusinessListRow,
   AdminBusinessSortBy,

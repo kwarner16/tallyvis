@@ -75,7 +75,10 @@ export function SettingsPageClient({
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
           Business settings
         </h1>
-        <p className="text-ink-soft">Basic information about your business.</p>
+        <p className="text-ink-soft">
+          Your name and email are already set from signup. Everything on this page is optional —
+          update it now or anytime later; nothing here blocks your estimator from working.
+        </p>
       </div>
 
       {justSaved ? (
@@ -109,22 +112,29 @@ export function SettingsPageClient({
           />
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-ink">Phone</span>
+          <span className="text-sm font-medium text-ink">
+            Phone <span className="font-normal text-ink-faint">(recommended)</span>
+          </span>
           <input
             type="tel"
             value={business.phone}
             onChange={(e) => setBusiness({ ...business, phone: e.target.value })}
             className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           />
+          <span className="text-xs text-ink-faint">Shown to customers on their quote, so they can reach you.</span>
         </label>
         <label className="flex flex-col gap-1">
-          <span className="text-sm font-medium text-ink">Service area</span>
+          <span className="text-sm font-medium text-ink">
+            Service area <span className="font-normal text-ink-faint">(recommended)</span>
+          </span>
           <input
             type="text"
             value={business.serviceArea}
             onChange={(e) => setBusiness({ ...business, serviceArea: e.target.value })}
+            placeholder="e.g. Greater Springfield area"
             className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           />
+          <span className="text-xs text-ink-faint">A plain description customers see — just where you work.</span>
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-ink">Default industry</span>
@@ -151,7 +161,9 @@ export function SettingsPageClient({
 
       <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-6 sm:max-w-lg">
         <div>
-          <h2 className="text-lg font-semibold text-ink">SMS notifications</h2>
+          <h2 className="text-lg font-semibold text-ink">
+            SMS notifications <span className="text-sm font-normal text-ink-faint">(optional)</span>
+          </h2>
           <p className="text-sm text-ink-soft">
             Get a text as soon as a customer submits a quote through your estimator — handy for
             checking new leads from your phone between jobs.
@@ -215,7 +227,9 @@ export function SettingsPageClient({
 
       <div className="flex flex-col gap-4 rounded-2xl border border-line bg-paper p-6 sm:max-w-lg" data-tour="settings-branding">
         <div>
-          <h2 className="text-lg font-semibold text-ink">Estimator branding</h2>
+          <h2 className="text-lg font-semibold text-ink">
+            Estimator branding <span className="text-sm font-normal text-ink-faint">(optional)</span>
+          </h2>
           <p className="text-sm text-ink-soft">
             Customize how the Tallyvis estimator appears when embedded on your website.
           </p>

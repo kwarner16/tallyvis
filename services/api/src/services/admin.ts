@@ -17,6 +17,7 @@ import { listQuotes as listQuotesForBusiness } from "../repositories/quotes";
 import { listCustomers as listCustomersForBusiness } from "../repositories/customers";
 import * as adminRepo from "../repositories/admin";
 import type {
+  AdminActivationRow,
   AdminBusinessCounts,
   AdminBusinessListRow,
   AdminBusinessSortBy,
@@ -142,6 +143,57 @@ function bucketByDay(timestamps: string[], days: number, now: Date): { date: str
 }
 
 /**
+ * Minimal CEO visibility into the self-serve activation funnel (see
+ * docs/decisions/0043-self-serve-activation-foundation.md). Deliberately
+ * NOT a dedicated analytics platform — just counts/a rate/a median,
+ * computed in JS from `businesses.created_at`/`activated_at`, the same
+ * "derive from existing timestamp columns" shape `bucketByDay` and
+ * `calculateMrrBreakdown` already use in this file.
+ */
+export interface AdminActivationSummary {
+  totalBusinesses: number;
+  activatedBusinesses: number;
+  /** `activatedBusinesses / totalBusinesses` — `0` (never `NaN`) when there are no businesses yet. */
+  activationRate: number;
+  /**
+   * Median hours from `Business.createdAt` to `Business.activatedAt`,
+   * computed ONLY over already-activated businesses. `null` below
+   * `MIN_SAMPLE_FOR_MEDIAN` — a median of 1-3 data points reads as false
+   * precision, not a real trend; the admin page shows the raw activated
+   * count instead in that case rather than a misleading number.
+   */
+  medianHoursToActivation: number | null;
+  /** Always returned (even when `medianHoursToActivation` is `null`) so the UI can say exactly why — "only N activations so far." */
+  activationSampleSize: number;
+}
+
+const MIN_SAMPLE_FOR_MEDIAN = 5;
+
+function median(sortedValues: number[]): number {
+  const mid = Math.floor(sortedValues.length / 2);
+  const upper = sortedValues[mid] ?? 0;
+  if (sortedValues.length % 2 !== 0) return upper;
+  const lower = sortedValues[mid - 1] ?? 0;
+  return (lower + upper) / 2;
+}
+
+export function calculateActivationSummary(rows: AdminActivationRow[]): AdminActivationSummary {
+  const totalBusinesses = rows.length;
+  const hoursToActivation = rows
+    .filter((r): r is AdminActivationRow & { activatedAt: string } => r.activatedAt !== null)
+    .map((r) => (new Date(r.activatedAt).getTime() - new Date(r.createdAt).getTime()) / (60 * 60 * 1000))
+    .sort((a, b) => a - b);
+
+  return {
+    totalBusinesses,
+    activatedBusinesses: hoursToActivation.length,
+    activationRate: totalBusinesses === 0 ? 0 : hoursToActivation.length / totalBusinesses,
+    medianHoursToActivation: hoursToActivation.length >= MIN_SAMPLE_FOR_MEDIAN ? median(hoursToActivation) : null,
+    activationSampleSize: hoursToActivation.length,
+  };
+}
+
+/**
  * A strict partition of every subscription row into exactly one bucket —
  * `active` here specifically means "active and NOT past due" (see
  * `isSubscriptionPastDue`), so these six counts always sum to the total
@@ -158,6 +210,7 @@ export interface AdminSubscriptionStatusCounts {
 
 export interface AdminOverview {
   businesses: AdminBusinessCounts;
+  activation: AdminActivationSummary;
   subscriptions: AdminSubscriptionStatusCounts;
   mrr: MrrBreakdown;
   quotes: AdminQuoteCounts;
@@ -180,16 +233,27 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
   const sevenDaysAgoIso = new Date(now.getTime() - 7 * DAY_MS).toISOString();
   const thirtyDaysAgoIso = new Date(now.getTime() - GROWTH_WINDOW_DAYS * DAY_MS).toISOString();
 
-  const [businesses, quotes, totalCustomers, subscriptions, businessTimestamps, quoteTimestamps, recentActivityRaw] =
-    await Promise.all([
-      adminRepo.getBusinessCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
-      adminRepo.getQuoteCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
-      adminRepo.getCustomerCount(db),
-      listAllSubscriptionsWithBusinessName(db),
-      adminRepo.listBusinessCreatedAtSince(db, thirtyDaysAgoIso),
-      adminRepo.listQuoteCreatedAtSince(db, thirtyDaysAgoIso),
-      adminRepo.listRecentActivityEvents(db, ACTIVITY_LIMIT_PER_KIND),
-    ]);
+  const [
+    businesses,
+    activationRows,
+    quotes,
+    totalCustomers,
+    subscriptions,
+    businessTimestamps,
+    quoteTimestamps,
+    recentActivityRaw,
+  ] = await Promise.all([
+    adminRepo.getBusinessCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
+    adminRepo.listBusinessActivationTimestamps(db),
+    adminRepo.getQuoteCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
+    adminRepo.getCustomerCount(db),
+    listAllSubscriptionsWithBusinessName(db),
+    adminRepo.listBusinessCreatedAtSince(db, thirtyDaysAgoIso),
+    adminRepo.listQuoteCreatedAtSince(db, thirtyDaysAgoIso),
+    adminRepo.listRecentActivityEvents(db, ACTIVITY_LIMIT_PER_KIND),
+  ]);
+
+  const activation = calculateActivationSummary(activationRows);
 
   const subscriptionCounts: AdminSubscriptionStatusCounts = {
     trialing: subscriptions.filter((s) => s.status === "trialing").length,
@@ -207,6 +271,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
 
   return {
     businesses,
+    activation,
     subscriptions: subscriptionCounts,
     mrr: calculateMrrBreakdown(subscriptions),
     quotes,
