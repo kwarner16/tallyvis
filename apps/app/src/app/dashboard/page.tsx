@@ -2,14 +2,13 @@ import Link from "next/link";
 import type { Quote } from "@tallyvis/types";
 import { buttonVariants } from "@tallyvis/ui";
 import {
-  getActiveConfiguration,
+  getActivationStatus,
   getCurrentBusiness,
   getSubscription,
   hasComplimentaryAccess,
   listQuotes,
   resolveEffectiveStatus,
 } from "@tallyvis/api";
-import { getTrialDaysForNewSubscription } from "@tallyvis/config";
 import { requireContext } from "@/lib/session";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { QuoteList } from "@/components/dashboard/QuoteList";
@@ -30,25 +29,45 @@ export default async function DashboardHomePage() {
   const quotes = await listQuotes(db, session);
   const business = await getCurrentBusiness(db, session);
   const subscription = await getSubscription(db, session);
-  const pricingConfiguration = await getActiveConfiguration(db, session);
   const complimentaryAccess = await hasComplimentaryAccess(db, session.businessId);
+  const activation = await getActivationStatus(db, session);
 
-  const checklistItems = [
-    { key: "plan", label: "Choose a plan", href: "/dashboard/onboarding", done: subscription !== undefined },
-    { key: "pricing", label: "Configure your pricing", href: "/dashboard/pricing", done: pricingConfiguration.version > 1 },
-    {
-      key: "branding",
-      label: "Customize your estimator",
-      href: "/dashboard/settings",
-      done: Boolean(business.logoUrl || business.brandColor),
-    },
+  // Only "test-estimate" (= `activation.isActivated`) is the real
+  // activation signal — a real quote through the real public estimator,
+  // stamped once at the moment it happens (see
+  // services/activation.ts's `recordActivationFromPublicEstimatorSubmission`,
+  // called from `createQuotePublic`). "website" is shown first because
+  // it's the natural first step, but its `done` state
+  // (`embedEverLoaded`) is honestly a soft signal — the same embed route
+  // also loads from this page's own live preview, so it doesn't prove
+  // real external installation. See ADR 0043's "Causal activation"
+  // addendum.
+  const requiredChecklistItems = [
     {
       key: "website",
       label: "Add Tallyvis to your website",
       href: "/dashboard/website",
-      done: Boolean(business.embedLastSeenAt),
+      done: activation.embedEverLoaded,
+      description: "Install the snippet so real customers can reach your estimator.",
     },
-    { key: "test-estimate", label: "Run a test estimate", href: "/estimate", done: quotes.length > 0 },
+    {
+      key: "test-estimate",
+      label: "Run a test estimate",
+      // Your OWN real public estimator, not the un-embedded `/estimate`
+      // demo — since ADR 0027, that demo never writes a quote at all, so
+      // this item could never actually complete through it.
+      href: `/embed/${business.publicEmbedId}`,
+      done: activation.isActivated,
+      description: "This is what actually activates your account — safe to submit a real test.",
+    },
+  ];
+
+  // "Choose a plan" deliberately isn't here — it already has its own
+  // banner below, and it's a monetization step, not part of getting the
+  // product working. See ADR 0043.
+  const optionalChecklistItems = [
+    { key: "pricing", label: "Review your pricing", href: "/dashboard/pricing", done: activation.pricingCustomized },
+    { key: "branding", label: "Add your branding", href: "/dashboard/settings", done: activation.estimatorBranded },
   ];
 
   const newCount = quotes.filter((q) => q.status === "new").length;
@@ -78,15 +97,16 @@ export default async function DashboardHomePage() {
       {complimentaryAccess ? (
         <FoundingCreatorAccessNotice />
       ) : !subscription ? (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent bg-accent-soft p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-paper-alt p-5">
           <div>
-            <p className="text-sm font-semibold text-accent-strong">
-              Start your {getTrialDaysForNewSubscription()}-day free trial
+            <p className="text-sm font-semibold text-ink">You have full access right now — no card needed.</p>
+            <p className="text-sm text-ink-soft">
+              Pick a plan whenever you&rsquo;re ready; it won&rsquo;t change anything you&rsquo;ve set
+              up.
             </p>
-            <p className="text-sm text-ink-soft">Choose a plan to unlock the full Tallyvis dashboard.</p>
           </div>
-          <Link href="/dashboard/onboarding" className={buttonVariants({ variant: "primary" })}>
-            Choose a plan
+          <Link href="/dashboard/onboarding" className={buttonVariants({ variant: "outline" })}>
+            View plans
           </Link>
         </div>
       ) : resolveEffectiveStatus(subscription) === "expired" ? (
@@ -101,7 +121,7 @@ export default async function DashboardHomePage() {
         </div>
       ) : null}
 
-      <OnboardingChecklist items={checklistItems} />
+      <OnboardingChecklist requiredItems={requiredChecklistItems} optionalItems={optionalChecklistItems} />
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         <MetricCard label="New quotes" value={String(newCount)} />

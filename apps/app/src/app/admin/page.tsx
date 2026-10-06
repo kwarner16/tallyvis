@@ -10,6 +10,12 @@ function formatCents(cents: number): string {
   return `$${(cents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
 }
 
+/** Hours, as a whole number, until past a day — then days with one decimal, e.g. "18h" or "2.3d". Deliberately coarse; this is a headline number, not a precise metric. */
+function formatDuration(hours: number): string {
+  if (hours < 24) return `${Math.round(hours)}h`;
+  return `${(hours / 24).toFixed(1)}d`;
+}
+
 export default async function AdminOverviewPage() {
   const { db, session } = await requireAdminContext();
   const overview = await getAdminOverview(db, session);
@@ -28,6 +34,35 @@ export default async function AdminOverviewPage() {
           <MetricCard label="Total businesses" value={String(overview.businesses.total)} />
           <MetricCard label="New in last 7 days" value={String(overview.businesses.last7Days)} />
           <MetricCard label="New in last 30 days" value={String(overview.businesses.last30Days)} />
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-faint">Activation</h2>
+        <p className="text-xs text-ink-faint">
+          Activated = a real quote through the business&rsquo;s own public estimator — not just a plan,
+          pricing edit, or dashboard-created quote. See docs/decisions/0043.
+        </p>
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <MetricCard label="Activated businesses" value={String(overview.activation.activatedBusinesses)} />
+          <MetricCard
+            label="Activation rate"
+            value={`${Math.round(overview.activation.activationRate * 100)}%`}
+            sublabel={`${overview.activation.activatedBusinesses} of ${overview.activation.totalBusinesses}`}
+          />
+          <MetricCard
+            label="Median time to activation"
+            value={
+              overview.activation.medianHoursToActivation !== null
+                ? formatDuration(overview.activation.medianHoursToActivation)
+                : "Not enough data"
+            }
+            sublabel={
+              overview.activation.medianHoursToActivation !== null
+                ? `From ${overview.activation.activationSampleSize} activations`
+                : `Only ${overview.activation.activationSampleSize} so far`
+            }
+          />
         </div>
       </section>
 

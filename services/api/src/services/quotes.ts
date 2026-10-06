@@ -15,6 +15,7 @@ import * as quotesRepo from "../repositories/quotes";
 import { getBusinessById } from "../repositories/businesses";
 import * as customersService from "./customers";
 import * as pricingService from "./pricing";
+import { recordActivationFromPublicEstimatorSubmission } from "./activation";
 import { getSubscription, getSubscriptionByBusinessId, hasProductAccess } from "./subscriptions";
 import { sendNewQuoteSmsAlert } from "./quoteSmsAlert";
 import { sendEstimateReadySms, sendOptInConfirmationSms } from "./customerSms";
@@ -245,6 +246,14 @@ export async function createQuotePublic(
   await requirePublicProductAccess(db, businessId);
   const customer = await customersService.createCustomerForBusiness(db, businessId, input.customer);
   const quote = await persistPricedQuote(db, businessId, customer.id, input);
+
+  // The real causal activation event (see
+  // docs/decisions/0043-self-serve-activation-foundation.md's "Causal
+  // activation" addendum) — a real quote, through the real public
+  // estimator, for this real business. Best-effort: failure here is
+  // logged and swallowed inside the function itself, never surfaced to
+  // this caller or the customer whose quote already succeeded.
+  await recordActivationFromPublicEstimatorSubmission(db, businessId);
 
   // Only the opt-in confirmation fires here. The estimate-ready SMS does
   // NOT fire on submission — see `updateQuoteStatus`'s own comment: it

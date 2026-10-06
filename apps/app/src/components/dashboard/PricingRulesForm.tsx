@@ -1,16 +1,28 @@
 import type { AccessibilityLevel, WindowCleaningPricingRules } from "@tallyvis/types";
 import { buttonVariants } from "@tallyvis/ui";
 
-const PRICE_FIELDS: { key: keyof WindowCleaningPricingRules; label: string }[] = [
-  { key: "basePrice", label: "Base price" },
-  { key: "pricePerWindow", label: "Per window" },
-  { key: "secondStorySurcharge", label: "Second-story surcharge" },
-  { key: "screenCleaningPrice", label: "Screen cleaning" },
-  { key: "trackCleaningPrice", label: "Track cleaning" },
-  { key: "hardWaterTreatmentPrice", label: "Hard-water treatment" },
-  { key: "interiorCleaningPrice", label: "Interior cleaning" },
-  { key: "travelFee", label: "Travel / equipment fee" },
-  { key: "minimumJobPrice", label: "Minimum job" },
+const PRICE_FIELDS: { key: keyof WindowCleaningPricingRules; label: string; hint: string }[] = [
+  { key: "basePrice", label: "Base price", hint: "Charged on every job, no matter the size." },
+  { key: "pricePerWindow", label: "Per window", hint: "Multiplied by how many windows Tallyvis counts." },
+  {
+    key: "secondStorySurcharge",
+    label: "Second-story surcharge",
+    hint: "Added once, only if the home has 2+ stories.",
+  },
+  { key: "screenCleaningPrice", label: "Screen cleaning", hint: "Multiplied by how many screens are cleaned." },
+  { key: "trackCleaningPrice", label: "Track cleaning", hint: "Multiplied by how many tracks are cleaned." },
+  {
+    key: "hardWaterTreatmentPrice",
+    label: "Hard-water treatment",
+    hint: "Added only if hard-water staining is detected.",
+  },
+  {
+    key: "interiorCleaningPrice",
+    label: "Interior cleaning",
+    hint: "Added only if the customer requests interior cleaning.",
+  },
+  { key: "travelFee", label: "Travel / equipment fee", hint: "Added to every job, regardless of size." },
+  { key: "minimumJobPrice", label: "Minimum job", hint: "The lowest price any job can come out to." },
 ];
 
 export interface PricingRulesFormProps {
@@ -50,12 +62,17 @@ export function PricingRulesForm({ rules, onChange, onSave, dirty, errors }: Pri
                 className="w-full bg-transparent text-sm text-ink focus-visible:outline-none"
               />
             </div>
+            <span className="text-xs text-ink-faint">{field.hint}</span>
           </label>
         ))}
       </div>
 
       <div>
-        <p className="mb-3 text-sm font-medium text-ink">Difficulty multipliers</p>
+        <p className="text-sm font-medium text-ink">Difficulty multipliers</p>
+        <p className="mb-3 text-xs text-ink-faint">
+          Multiplies the subtotal based on how hard Tallyvis judges the property to access — 1.0
+          means no change. Unsure? The defaults (1.0 / 1.15 / 1.35) are a reasonable starting point.
+        </p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           {(["easy", "moderate", "difficult"] as const).map((level) => (
             <label key={level} className="flex flex-col gap-1">

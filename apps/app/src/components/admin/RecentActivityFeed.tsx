@@ -3,6 +3,7 @@ import type { AdminRecentEventRow } from "@tallyvis/api";
 
 const KIND_LABELS: Record<AdminRecentEventRow["kind"], string> = {
   business_signed_up: "signed up",
+  business_activated: "activated — real quote through their public estimator",
   subscription_started: "started a subscription",
   subscription_canceled: "canceled their subscription",
   quote_created: "created a quote",

@@ -1,0 +1,22 @@
+-- Self-serve activation initiative (see
+-- docs/decisions/0043-self-serve-activation-foundation.md). Stamped
+-- exactly once, at the real causal moment this business's core value was
+-- first realized: a real quote successfully created through the real,
+-- embed-resolved public estimator (see
+-- services/api/src/services/activation.ts's
+-- `recordActivationFromPublicEstimatorSubmission`, called from
+-- `createQuotePublic` — the only writer of this column). Deliberately
+-- NOT a quote from the dashboard's own manual "New quote" flow, and NOT
+-- gated on choosing a plan, editing pricing past the auto-applied
+-- default, or setting branding — see this ADR's "Causal activation"
+-- addendum for why an earlier version of this definition (the embed
+-- having loaded once AND some quote existing, read live at dashboard
+-- load time) was too weak: those two facts could be entirely unrelated.
+-- Never cleared or moved backward afterward. That makes this a durable
+-- "time to first activation" signal for a future CEO-dashboard metric,
+-- rather than a live "currently meets the bar right now" flag.
+--
+-- TEXT (ISO string), matching every other timestamp column in this
+-- schema (e.g. embed_last_seen_at, dashboard_tour_updated_at) — no
+-- CHECK/NOT NULL, since NULL is the meaningful "not yet activated" state.
+ALTER TABLE businesses ADD COLUMN activated_at TEXT;

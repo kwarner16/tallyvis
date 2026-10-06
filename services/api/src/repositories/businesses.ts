@@ -18,6 +18,7 @@ interface BusinessRow {
   needs_onboarding: boolean;
   sms_notifications_enabled: boolean;
   notification_phone: string | null;
+  activated_at: string | null;
 }
 
 function toBusiness(row: BusinessRow): Business {
@@ -36,6 +37,7 @@ function toBusiness(row: BusinessRow): Business {
     needsOnboarding: row.needs_onboarding,
     smsNotificationsEnabled: row.sms_notifications_enabled,
     notificationPhone: row.notification_phone ?? undefined,
+    activatedAt: row.activated_at ?? undefined,
   };
 }
 
@@ -150,6 +152,26 @@ export async function updateSmsNotificationSettings(
 /** The one-time Google-signup onboarding step's write — sets the real business name and clears `needsOnboarding` together, so a business can never end up with a confirmed name but a still-pending onboarding flag (or vice versa). */
 export async function completeOnboarding(db: Queryable, id: string, name: string): Promise<Business> {
   await db.query(`UPDATE businesses SET name = $1, needs_onboarding = false WHERE id = $2`, [name, id]);
+  const updated = await getBusinessById(db, id);
+  if (!updated) throw new Error(`Business "${id}" not found after update.`);
+  return updated;
+}
+
+/**
+ * Stamps `activated_at` the first time this business is activated — the
+ * `COALESCE` makes this idempotent and one-way at the SQL level, never
+ * overwriting an already-set timestamp even under concurrent calls. The
+ * caller (`services/activation.ts`'s
+ * `recordActivationFromPublicEstimatorSubmission`, itself only ever
+ * called from `createQuotePublic` after a real quote is persisted) is
+ * responsible for only calling this at the real causal event; this
+ * function trusts that decision rather than re-deriving it.
+ */
+export async function markBusinessActivated(db: Queryable, id: string): Promise<Business> {
+  await db.query(`UPDATE businesses SET activated_at = COALESCE(activated_at, $1) WHERE id = $2`, [
+    new Date().toISOString(),
+    id,
+  ]);
   const updated = await getBusinessById(db, id);
   if (!updated) throw new Error(`Business "${id}" not found after update.`);
   return updated;

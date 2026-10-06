@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PLANS } from "@tallyvis/config";
 import { useTestDb } from "./testHarness";
 import { signUp } from "../services/auth";
-import { createQuote, updateQuoteStatus } from "../services/quotes";
+import { createQuote, createQuotePublic, updateQuoteStatus } from "../services/quotes";
 import { hasProductAccess } from "../services/subscriptions";
 import { setUserIsAdmin } from "../repositories/users";
 import { upsertSubscription, getSubscriptionByBusinessId } from "../repositories/subscriptions";
@@ -14,8 +14,10 @@ import {
   listSubscriptionsAdmin,
   listRecentActivityAdmin,
   calculateMrrBreakdown,
+  calculateActivationSummary,
   isSubscriptionPastDue,
 } from "../services/admin";
+import type { AdminActivationRow } from "../repositories/admin";
 
 const getDb = useTestDb();
 
@@ -174,6 +176,80 @@ describe("calculateMrrBreakdown", () => {
     ]);
     expect(breakdown.activeMrrCents).toBe(starterPriceCents);
     expect(breakdown.pastDueMrrCents).toBe(starterPriceCents);
+  });
+});
+
+describe("calculateActivationSummary", () => {
+  const row = (createdAt: string, activatedAt: string | null): AdminActivationRow => ({
+    businessId: "b",
+    createdAt,
+    activatedAt,
+  });
+
+  it("is all zero with no businesses at all — never NaN", () => {
+    const summary = calculateActivationSummary([]);
+    expect(summary).toEqual({
+      totalBusinesses: 0,
+      activatedBusinesses: 0,
+      activationRate: 0,
+      medianHoursToActivation: null,
+      activationSampleSize: 0,
+    });
+  });
+
+  it("counts total vs. activated independently, and computes a non-zero-not-NaN rate", () => {
+    const summary = calculateActivationSummary([
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T02:00:00.000Z"),
+      row("2026-01-01T00:00:00.000Z", null),
+      row("2026-01-01T00:00:00.000Z", null),
+    ]);
+    expect(summary.totalBusinesses).toBe(3);
+    expect(summary.activatedBusinesses).toBe(1);
+    expect(summary.activationRate).toBeCloseTo(1 / 3);
+  });
+
+  it("withholds medianHoursToActivation below the minimum trustworthy sample size, reporting the raw sample size instead", () => {
+    const summary = calculateActivationSummary([
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T02:00:00.000Z"),
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T04:00:00.000Z"),
+    ]);
+    expect(summary.medianHoursToActivation).toBeNull();
+    expect(summary.activationSampleSize).toBe(2);
+  });
+
+  it("computes a real median once the sample is large enough", () => {
+    const summary = calculateActivationSummary([
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T01:00:00.000Z"), // 1h
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T02:00:00.000Z"), // 2h
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T03:00:00.000Z"), // 3h
+      row("2026-01-01T00:00:00.000Z", "2026-01-01T04:00:00.000Z"), // 4h
+      row("2026-01-01T00:00:00.000Z", "2026-01-02T00:00:00.000Z"), // 24h
+    ]);
+    expect(summary.medianHoursToActivation).toBe(3);
+    expect(summary.activationSampleSize).toBe(5);
+  });
+});
+
+describe("getAdminOverview — activation", () => {
+  it("reports activated businesses only for a real public-estimator submission, never a manual dashboard quote", async () => {
+    const admin = await createBusiness("Admin HQ", "activation-admin@example.com");
+    await makeAdmin(admin.userId);
+    const activated = await createBusiness("Activated Co", "activated@example.com");
+    const notActivated = await createBusiness("Not Activated Co", "not-activated@example.com");
+    const db = getDb();
+
+    await createQuotePublic(db, activated.businessId, sampleQuoteInput());
+    await createQuote(db, notActivated, sampleQuoteInput());
+
+    const overview = await getAdminOverview(db, admin);
+    expect(overview.activation.totalBusinesses).toBe(3);
+    expect(overview.activation.activatedBusinesses).toBe(1);
+    expect(overview.recentActivity.some((e) => e.kind === "business_activated" && e.businessId === activated.businessId)).toBe(
+      true,
+    );
+    expect(
+      overview.recentActivity.some((e) => e.kind === "business_activated" && e.businessId === notActivated.businessId),
+    ).toBe(false);
   });
 });
 

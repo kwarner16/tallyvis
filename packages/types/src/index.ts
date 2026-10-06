@@ -234,6 +234,25 @@ export interface Business {
    * number — never populated from either of those automatically.
    */
   notificationPhone?: string;
+  /**
+   * Set exactly once, at the real causal moment this business's core
+   * value was first realized: a real quote successfully created through
+   * the real, embed-resolved public estimator (see
+   * `services/api/src/services/activation.ts`'s
+   * `recordActivationFromPublicEstimatorSubmission`, called from
+   * `createQuotePublic` — the only writer of this field). Deliberately
+   * NOT a quote from the dashboard's own manual "New quote" flow, and NOT
+   * gated on choosing a plan, customizing pricing past the default, or
+   * branding the estimator — see
+   * docs/decisions/0043-self-serve-activation-foundation.md's "Causal
+   * activation" addendum for why an earlier version of this field (merely
+   * "the embed loaded once AND some quote exists") was too weak: those
+   * two facts could be entirely unrelated to each other. Never cleared
+   * once set, even if later state changes — a "time to first activation"
+   * signal, not a live "currently meets the bar" flag. `undefined` means
+   * not yet activated.
+   */
+  activatedAt?: string;
 }
 
 export type PropertyType = "single-family" | "townhouse" | "other";

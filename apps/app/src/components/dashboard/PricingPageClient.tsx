@@ -66,6 +66,14 @@ export function PricingPageClient({ initialConfiguration }: { initialConfigurati
         on its own.
       </div>
 
+      {configuration.version === 1 ? (
+        <div className="rounded-lg border border-accent bg-accent-soft px-4 py-3 text-sm text-accent-strong">
+          You&rsquo;re started with recommended window-cleaning pricing, ready to use right now —
+          your estimator will already calculate real prices with it. Customize anything below, or
+          come back to it anytime.
+        </div>
+      ) : null}
+
       <div className="flex items-center justify-between rounded-2xl border border-line bg-paper px-5 py-4">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">

@@ -21,14 +21,13 @@ export const metadata: Metadata = {
  * Deliberately describes the REAL embed mechanism
  * (`apps/app/public/embed.js`/`apps/app/src/lib/embedSnippets.ts` —
  * `buildScriptSnippet`/`buildIframeSnippet`) rather than inventing a
- * simplified or aspirational one. Platform-specific steps for WordPress,
- * GoDaddy, and Shopify mirror the exact same caveats already shown in the
- * dashboard's own platform picker (`WebsiteInstallClient.tsx`'s
- * `PLATFORM_GUIDES`) so the two never contradict each other. Wix,
- * Squarespace, and Webflow have no dedicated tab in that picker today, so
- * their sections here are deliberately general (point to each platform's
- * own well-documented "Embed"/custom-code feature) rather than claiming a
- * specific, unverified menu path.
+ * simplified or aspirational one. Every platform below — WordPress,
+ * Wix, Squarespace, Shopify, Webflow, and GoDaddy — mirrors the exact
+ * same steps and caveats shown in the dashboard's own platform picker
+ * (`WebsiteInstallClient.tsx`'s `PLATFORM_GUIDES`, which gained dedicated
+ * Wix/Squarespace/Webflow tabs alongside this page — see
+ * docs/decisions/0043-self-serve-activation-foundation.md's "Phase 2"
+ * addendum) so the two never contradict each other.
  */
 export default function InstallGuidePage() {
   return (
