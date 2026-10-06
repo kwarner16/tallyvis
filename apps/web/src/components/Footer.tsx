@@ -8,6 +8,7 @@ const PRODUCT_LINKS = [
   { label: "Pricing", href: "/#pricing" },
   { label: "AI Window Cleaning Estimator", href: "/ai-window-cleaning-estimator" },
   { label: "Quote Software", href: "/window-cleaning-quote-software" },
+  { label: "Free Pricing Calculator", href: "/tools/window-cleaning-estimate-calculator" },
   { label: "Guides", href: "/guides" },
   { label: "Install Guide", href: "/install" },
   { label: "Creator Program", href: "/creators" },

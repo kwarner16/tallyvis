@@ -104,7 +104,11 @@ export default function WindowCleaningQuoteSoftwarePage() {
             <Link href="/guides/how-to-quote-window-cleaning-jobs-from-photos" className="font-medium text-accent-strong hover:text-accent">
               how to quote window cleaning jobs from photos
             </Link>{" "}
-            for the underlying method, AI-assisted or not.
+            for the underlying method, AI-assisted or not, or try the free{" "}
+            <Link href="/tools/window-cleaning-estimate-calculator" className="font-medium text-accent-strong hover:text-accent">
+              window cleaning pricing calculator
+            </Link>
+            .
           </p>
         </Container>
       </section>

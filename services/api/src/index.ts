@@ -258,6 +258,13 @@ export {
   type ReferralResolution,
   type PendingReferralAttribution,
 } from "./services/creatorReferrals";
+
+// Marketing acquisition attribution (SEO Growth Engine phase 2 — see
+// docs/decisions/0044-acquisition-attribution.md). Deliberately separate
+// from the Founding Creator Program exports above.
+export { type PendingAcquisitionAttribution } from "./services/acquisitionAttribution";
+export { getAcquisitionOverview, type AcquisitionOverview, type AcquisitionSourceSummary } from "./services/acquisitionOverview";
+export { type BusinessAcquisition } from "./repositories/businessAcquisition";
 export {
   createCreatorAdmin,
   updateCreatorAdmin,

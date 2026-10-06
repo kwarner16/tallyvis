@@ -15,6 +15,27 @@ const INPUT_CLASS =
   "rounded-lg border border-line bg-paper px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong";
 
 /**
+ * `tva_*` query params this page may have been linked to from apps/web
+ * (see apps/web's AttributionCapture.tsx) — carried as hidden fields
+ * exactly like `?plan=` just below, so `signUpAction` can read them from
+ * `formData` without any cookie or cross-domain handshake. Missing is the
+ * normal case for a visitor who never touched the marketing site (e.g. a
+ * bookmark, or Google sign-in — see acquisitionAttribution.ts's own
+ * comment on that path's limitation); `signUp()` degrades this to a plain
+ * "direct" classification, never an error.
+ */
+const ATTRIBUTION_PARAMS = [
+  "tva_utm_source",
+  "tva_utm_medium",
+  "tva_utm_campaign",
+  "tva_utm_content",
+  "tva_utm_term",
+  "tva_referrer_host",
+  "tva_landing_path",
+  "tva_first_touch_at",
+] as const;
+
+/**
  * Preserves a plan chosen on the marketing site's pricing section
  * (`?plan=growth`) through signup — carried as a hidden field so
  * `signUpAction` can remember it for the dashboard's onboarding prompt
@@ -23,7 +44,8 @@ const INPUT_CLASS =
  * plan to preselect," and account creation itself never depends on it.
  */
 function SignUpForm() {
-  const rawPlan = useSearchParams().get("plan");
+  const searchParams = useSearchParams();
+  const rawPlan = searchParams.get("plan");
   const intendedPlan = rawPlan && isPlanId(rawPlan) ? rawPlan : "";
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
 
@@ -49,6 +71,9 @@ function SignUpForm() {
 
       <form action={formAction} className="flex flex-col gap-4">
         <input type="hidden" name="plan" value={intendedPlan} />
+        {ATTRIBUTION_PARAMS.map((name) => (
+          <input key={name} type="hidden" name={name} value={searchParams.get(name) ?? ""} />
+        ))}
         <div className="flex flex-col gap-2">
           <label htmlFor="businessName" className="text-sm font-medium text-ink">
             Business name

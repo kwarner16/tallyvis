@@ -41,4 +41,9 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   "0018_creator_outreach.sql",
   "0019_dashboard_tour.sql",
   "0020_account_deletion_fk_fix.sql",
+  // NOTE: feature/self-serve-activation (not yet merged, as of this
+  // writing) independently claims "0021" for its own, unrelated
+  // `0021_business_activation.sql`. Whichever branch merges second must
+  // renumber here — see docs/decisions/0044-acquisition-attribution.md.
+  "0021_acquisition_attribution.sql",
 ];

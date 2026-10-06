@@ -266,3 +266,141 @@ describe("signUp — Founding Creator Program referral attribution (production f
     expect(result.token).toBeTruthy();
   });
 });
+
+describe("signUp — marketing acquisition attribution (SEO Growth Engine phase 2, 2026-10)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("records a UTM-tagged first touch, independently of (and without disturbing) creator referral attribution", async () => {
+    const db = getDb();
+    const { createCreator } = await import("../repositories/creators");
+    const { getCreatorReferralByBusinessId } = await import("../repositories/creatorReferrals");
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const creator = await createCreator(db, {
+      slug: "zoe",
+      name: "Zoe",
+      email: "zoe@example.com",
+      platform: "",
+      profileUrl: "",
+      status: "active",
+      commissionRateBps: 2000,
+      commissionDurationMonths: 12,
+      notes: "",
+    });
+
+    const result = await signUp(
+      db,
+      { businessName: "Both Co", ownerEmail: "both-attribution@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      { slug: "zoe", firstObservedAt: new Date().toISOString() },
+      { utmSource: "newsletter", utmMedium: "email", landingPath: "/guides/how-to-quote-window-cleaning-jobs-from-photos" },
+    );
+
+    const referral = await getCreatorReferralByBusinessId(db, result.session.businessId);
+    expect(referral?.creatorId).toBe(creator.id);
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, result.session.businessId);
+    expect(acquisition?.source).toBe("newsletter");
+    expect(acquisition?.utmMedium).toBe("email");
+    expect(acquisition?.landingPath).toBe("/guides/how-to-quote-window-cleaning-jobs-from-photos");
+  });
+
+  it("a signup with no attribution data at all still works, and is recorded as a plain direct row", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const result = await signUp(db, {
+      businessName: "No Attribution Co",
+      ownerEmail: "no-attribution@example.com",
+      password: "correct-horse-battery",
+    });
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, result.session.businessId);
+    expect(acquisition?.source).toBe("direct");
+    expect(acquisition?.utmSource).toBeUndefined();
+  });
+
+  it("classifies a known search-engine referrer as organic search", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const result = await signUp(
+      db,
+      { businessName: "Organic Co", ownerEmail: "organic-search@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      undefined,
+      { referrerHost: "www.google.com", landingPath: "/tools/window-cleaning-estimate-calculator" },
+    );
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, result.session.businessId);
+    expect(acquisition?.source).toBe("organic_search");
+  });
+
+  it("bounds an oversized or malformed attribution field rather than persisting it unbounded", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const result = await signUp(
+      db,
+      { businessName: "Huge Field Co", ownerEmail: "huge-field@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      undefined,
+      { utmCampaign: "x".repeat(10_000), firstTouchAt: "not-a-real-date" },
+    );
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, result.session.businessId);
+    expect(acquisition?.utmCampaign?.length).toBeLessThanOrEqual(120);
+    // An unparseable firstTouchAt is dropped rather than persisted.
+    expect(acquisition?.firstTouchAt).toBeUndefined();
+  });
+
+  it("an acquisition-attribution failure never fails signup itself", async () => {
+    const db = getDb();
+    const acquisitionAttribution = await import("../services/acquisitionAttribution");
+    vi.spyOn(acquisitionAttribution, "attributeAcquisition").mockImplementation(() => {
+      throw new Error("acquisition subsystem exploded");
+    });
+
+    const result = await signUp(
+      db,
+      { businessName: "Still Works Three", ownerEmail: "resilient-acquisition@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      undefined,
+      { utmSource: "whatever" },
+    );
+    expect(result.token).toBeTruthy();
+  });
+
+  it("two different businesses' attribution never leak into each other", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const a = await signUp(
+      db,
+      { businessName: "Tenant A", ownerEmail: "tenant-a@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      undefined,
+      { utmSource: "partner-a" },
+    );
+    const b = await signUp(
+      db,
+      { businessName: "Tenant B", ownerEmail: "tenant-b@example.com", password: "correct-horse-battery" },
+      undefined,
+      undefined,
+      undefined,
+      { utmSource: "partner-b" },
+    );
+
+    const acquisitionA = await getBusinessAcquisitionByBusinessId(db, a.session.businessId);
+    const acquisitionB = await getBusinessAcquisitionByBusinessId(db, b.session.businessId);
+    expect(acquisitionA?.source).toBe("partner-a");
+    expect(acquisitionB?.source).toBe("partner-b");
+  });
+});

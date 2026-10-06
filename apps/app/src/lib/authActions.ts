@@ -12,10 +12,36 @@ import {
   signUp,
   SESSION_COOKIE_NAME,
 } from "@tallyvis/api";
+import type { PendingAcquisitionAttribution } from "@tallyvis/api";
 import { isPlanId } from "@tallyvis/config";
 import { APP_URL, buildAdminBusinessUrl } from "./urls";
 import { INTENDED_PLAN_COOKIE_NAME } from "./constants";
 import { REFERRAL_COOKIE_NAME, decodeReferralCookieValue } from "./referralCookie";
+
+/**
+ * Reads the `tva_*` hidden fields the signup form carries (see
+ * signup/page.tsx's own comment) into the shape `signUp()` expects.
+ * `undefined` when every field is blank — e.g. a visitor who reached
+ * `/signup` without ever touching apps/web — so `signUp()`/
+ * `attributeAcquisition` can cleanly fall back to "direct" rather than
+ * receiving an object of empty strings. Every value is still fully
+ * untrusted, visitor-controlled input at this point; `attributeAcquisition`
+ * (services/api) is what actually sanitizes/bounds it before persisting.
+ */
+function readPendingAcquisition(formData: FormData): PendingAcquisitionAttribution | undefined {
+  const field = (name: string) => String(formData.get(name) ?? "").trim() || undefined;
+  const pending: PendingAcquisitionAttribution = {
+    utmSource: field("tva_utm_source"),
+    utmMedium: field("tva_utm_medium"),
+    utmCampaign: field("tva_utm_campaign"),
+    utmContent: field("tva_utm_content"),
+    utmTerm: field("tva_utm_term"),
+    referrerHost: field("tva_referrer_host"),
+    landingPath: field("tva_landing_path"),
+    firstTouchAt: field("tva_first_touch_at"),
+  };
+  return Object.values(pending).some((value) => value !== undefined) ? pending : undefined;
+}
 
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // matches services/api's session TTL
 
@@ -47,6 +73,7 @@ export async function signUpAction(
     // it does not consume/clear it: a failed signup attempt (e.g. a
     // duplicate email) leaves the cookie intact for a retry.
     const referralCookie = decodeReferralCookieValue((await cookies()).get(REFERRAL_COOKIE_NAME)?.value);
+    const pendingAcquisition = readPendingAcquisition(formData);
 
     const { token } = await signUp(
       getDb(),
@@ -58,6 +85,7 @@ export async function signUpAction(
       buildAdminBusinessUrl,
       (finished) => after(() => finished),
       referralCookie,
+      pendingAcquisition,
     );
     await setSessionCookie(token);
 

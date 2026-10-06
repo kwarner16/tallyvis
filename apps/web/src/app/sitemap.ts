@@ -13,6 +13,8 @@ const ROUTES: { path: string; changeFrequency: MetadataRoute.Sitemap[number]["ch
   { path: "/", changeFrequency: "monthly", priority: 1 },
   { path: "/ai-window-cleaning-estimator", changeFrequency: "monthly", priority: 0.8 },
   { path: "/window-cleaning-quote-software", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/tools", changeFrequency: "monthly", priority: 0.5 },
+  { path: "/tools/window-cleaning-estimate-calculator", changeFrequency: "monthly", priority: 0.8 },
   { path: "/guides", changeFrequency: "monthly", priority: 0.6 },
   { path: "/guides/how-to-quote-window-cleaning-jobs-from-photos", changeFrequency: "yearly", priority: 0.6 },
   { path: "/guides/what-ai-can-and-cannot-see-in-property-photos", changeFrequency: "yearly", priority: 0.6 },

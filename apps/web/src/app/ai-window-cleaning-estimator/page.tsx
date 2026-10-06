@@ -109,6 +109,10 @@ export default function AiWindowCleaningEstimatorPage() {
             <Link href="/window-cleaning-quote-software" className="font-medium text-accent-strong hover:text-accent">
               how Tallyvis compares to other quoting software
             </Link>
+            . Want to try the pricing math yourself first? Use the free{" "}
+            <Link href="/tools/window-cleaning-estimate-calculator" className="font-medium text-accent-strong hover:text-accent">
+              window cleaning estimate calculator
+            </Link>
             .
           </p>
         </Container>

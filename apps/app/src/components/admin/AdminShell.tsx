@@ -10,6 +10,7 @@ import { logOutAction } from "@/lib/authActions";
 const NAV_LINKS = [
   { label: "Overview", href: "/admin" },
   { label: "Businesses", href: "/admin/businesses" },
+  { label: "Acquisition", href: "/admin/acquisition" },
   { label: "Subscriptions", href: "/admin/subscriptions" },
   { label: "Creators", href: "/admin/creators" },
   { label: "Sales", href: "/admin/sales" },

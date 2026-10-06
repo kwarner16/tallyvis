@@ -221,6 +221,31 @@ describe("signInWithGoogle — admin signup notification (production hardening, 
   });
 });
 
+describe("signInWithGoogle — marketing acquisition attribution (SEO Growth Engine phase 2, 2026-10)", () => {
+  it("a fresh Google signup is still recorded as a plain direct acquisition row (no mechanism carries tva_* params through the OAuth redirect — see acquisitionAttribution.ts's own comment)", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const outcome = await signInWithGoogle(db, identity({ email: "google-acquisition@example.com" }));
+    if (outcome.kind !== "signup") throw new Error("unreachable");
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, outcome.session.businessId);
+    expect(acquisition?.source).toBe("direct");
+  });
+
+  it("a returning Google user's login never creates a second acquisition row", async () => {
+    const db = getDb();
+    const { getBusinessAcquisitionByBusinessId } = await import("../repositories/businessAcquisition");
+
+    const first = await signInWithGoogle(db, identity({ email: "returning-google@example.com" }));
+    if (first.kind !== "signup") throw new Error("unreachable");
+    await signInWithGoogle(db, identity({ email: "returning-google@example.com" }));
+
+    const acquisition = await getBusinessAcquisitionByBusinessId(db, first.session.businessId);
+    expect(acquisition?.source).toBe("direct");
+  });
+});
+
 describe("signInWithGoogle — business isolation", () => {
   it("two different Google identities never resolve to the same business", async () => {
     const db = getDb();

@@ -15,6 +15,7 @@ import { listIdentitiesForUser } from "../repositories/authIdentities";
 import { createInitialPricingConfiguration } from "../repositories/pricingConfigurations";
 import { notifyAdminOfNewSignup } from "./adminNotifications";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
+import { attributeAcquisition, type PendingAcquisitionAttribution } from "./acquisitionAttribution";
 import type { Business } from "@tallyvis/types";
 
 const EMAIL_PATTERN = /\S+@\S+\.\S+/;
@@ -68,6 +69,7 @@ export async function signUp(
   buildAdminBusinessUrl?: (businessId: string) => string,
   onAdminNotified?: (finished: Promise<void>) => void,
   pendingReferral?: PendingReferralAttribution,
+  pendingAcquisition?: PendingAcquisitionAttribution,
 ): Promise<AuthResult> {
   validateSignUpInput(input);
 
@@ -123,6 +125,16 @@ export async function signUp(
       await attributeReferral(db, createdBusiness.id, pendingReferral);
     } catch (err) {
       console.error("signUp: attributeReferral failed:", err);
+    }
+
+    // Marketing acquisition attribution — entirely independent of the
+    // referral/commission attribution above (see
+    // acquisitionAttribution.ts's own comment for why). Same
+    // never-fails-signup contract.
+    try {
+      await attributeAcquisition(db, createdBusiness.id, pendingAcquisition);
+    } catch (err) {
+      console.error("signUp: attributeAcquisition failed:", err);
     }
   }
 
