@@ -42,4 +42,11 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   "0019_dashboard_tour.sql",
   "0020_account_deletion_fk_fix.sql",
   "0021_business_activation.sql",
+  // Renumbered from 0021 to 0022 during integration/autonomous-growth:
+  // feature/self-serve-activation and feature/seo-growth-engine each
+  // independently claimed "0021" (see each branch's own migration file
+  // comment). self-serve-activation merged first, so acquisition
+  // attribution's migration moved to 0022 here, in its SQL filename, and
+  // in docs/decisions/0044-acquisition-attribution.md.
+  "0022_acquisition_attribution.sql",
 ];

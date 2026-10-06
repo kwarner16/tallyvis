@@ -85,7 +85,9 @@ export default function Page() {
         characteristics, you (or the customer) confirm anything it flagged as uncertain, and the price
         comes from your own pricing rules — never invented by the AI. You can{" "}
         <a href={ESTIMATOR_URL}>try the live demo estimator</a> to see what that confirmation step
-        actually looks like.
+        actually looks like, or try the{" "}
+        <Link href="/tools/window-cleaning-estimate-calculator">free pricing calculator</Link> to run
+        the pricing math yourself once you have a window count.
       </p>
 
       <h2>FAQ</h2>

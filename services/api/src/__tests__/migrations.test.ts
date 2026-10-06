@@ -42,6 +42,7 @@ describe("runMigrations (Postgres)", () => {
           "auth_identities",
           "benchmark_cases",
           "billing_charges",
+          "business_acquisition",
           "businesses",
           "creator_commission_adjustments",
           "creator_commissions",

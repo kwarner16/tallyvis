@@ -89,7 +89,8 @@ export default function Page() {
         <Link href="/guides/how-to-quote-window-cleaning-jobs-from-photos">
           how to quote window cleaning jobs from photos
         </Link>{" "}
-        for the specifics.
+        for the specifics, or once you have a window count, run it through the{" "}
+        <Link href="/tools/window-cleaning-estimate-calculator">free pricing calculator</Link>.
       </p>
     </ArticleLayout>
   );

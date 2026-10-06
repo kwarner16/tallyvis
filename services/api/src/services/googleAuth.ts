@@ -9,6 +9,7 @@ import { createInitialPricingConfiguration } from "../repositories/pricingConfig
 import type { VerifiedGoogleIdentity } from "../auth/googleOAuth";
 import { notifyAdminOfNewSignup } from "./adminNotifications";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
+import { attributeAcquisition } from "./acquisitionAttribution";
 import type { Business } from "@tallyvis/types";
 
 /**
@@ -198,6 +199,20 @@ async function createAccountFromGoogle(
       await attributeReferral(db, createdBusiness.id, pendingReferral);
     } catch (err) {
       console.error("createAccountFromGoogle: attributeReferral failed:", err);
+    }
+
+    // Marketing acquisition attribution — always `undefined` pending data
+    // here: the OAuth redirect round-trip has no mechanism to carry
+    // apps/web's captured first-touch signals through to this callback
+    // (same limitation the existing `?plan=` pre-selection already has for
+    // Google signups — see signUpAction/SignUpForm). This still writes a
+    // "direct" row so the table stays complete for every business, at the
+    // cost of imprecision for this one path — see the ADR's "Remaining
+    // gaps" section.
+    try {
+      await attributeAcquisition(db, createdBusiness.id, undefined);
+    } catch (err) {
+      console.error("createAccountFromGoogle: attributeAcquisition failed:", err);
     }
   }
 

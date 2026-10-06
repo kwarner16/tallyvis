@@ -52,6 +52,12 @@ export async function deleteAllBusinessData(db: Queryable, businessId: string): 
 
   await db.query(`DELETE FROM benchmark_cases WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM feedback WHERE business_id = $1`, [businessId]);
+  // business_acquisition (SEO Growth Engine phase 2 — see
+  // docs/decisions/0044-acquisition-attribution.md) is plain marketing
+  // analytics, not a financial/audit record — deleted outright, same as
+  // benchmark_cases/feedback above, never detached like
+  // creator_referrals/creator_commissions.
+  await db.query(`DELETE FROM business_acquisition WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM job_outcomes WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM quote_share_tokens WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM quotes WHERE business_id = $1`, [businessId]);

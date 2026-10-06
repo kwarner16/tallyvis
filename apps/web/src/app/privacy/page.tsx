@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 const EFFECTIVE_DATE = "September 23, 2026";
-const LAST_UPDATED = "September 30, 2026";
+const LAST_UPDATED = "October 6, 2026";
 
 export default function PrivacyPage() {
   return (
@@ -195,6 +195,21 @@ export default function PrivacyPage() {
         set, is not used for advertising or sold to any third party, lasts up to 30 days, and (if
         you go on to create a TallyVis business account) is used once, server-side, to record which
         creator referred that account.
+      </p>
+      <p>
+        We also use first-party <strong>browser local storage</strong> (not a cookie) on
+        tallyvis.com to remember, for measurement purposes only, the first page you visited on our
+        marketing site, the site that referred you (if any, and only the domain name, not the full
+        page you came from), and any UTM campaign parameters present in the link you followed. If
+        you go on to create a TallyVis business account, that information is sent once, at signup,
+        to our own servers and recorded against your business so we can tell which marketing
+        channels (for example, organic search, a specific guide or tool page, or a tagged campaign
+        link) actually lead to signups. It is never sold, never shared with advertisers, and never
+        used to build a cross-site profile of you. We separately use{" "}
+        <strong>Vercel Web Analytics</strong>, a cookieless, aggregate page-visit analytics service
+        provided by our hosting platform (Vercel), to understand which pages on tallyvis.com get
+        visited; it does not use cookies or local storage and is not designed to identify you
+        individually.
       </p>
 
       <h2>2. Mobile Phone Numbers and SMS Communications</h2>
