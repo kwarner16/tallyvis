@@ -6,7 +6,7 @@ import { requireAdminContext } from "@/lib/adminSession";
 
 /**
  * Founding Creator Applications V1 — admin Server Actions (see
- * docs/decisions/0045-creator-applications.md). Every action calls
+ * docs/decisions/0043-creator-applications.md). Every action calls
  * `requireAdminContext()` first, same as every other `/admin/*` action
  * in this codebase; the `services/creatorApplications.ts` functions
  * underneath independently re-check admin access too.

@@ -4,8 +4,8 @@ import { getValidGmailAccessToken } from "../services/growthGmailConnection";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, ADR adjustment #7),
- * extended in Phase 2 (ADR 0047) with a real Gmail implementation.
+ * docs/decisions/0044-autonomous-growth-engine.md, ADR adjustment #7),
+ * extended in Phase 2 (ADR 0045) with a real Gmail implementation.
  * This file NEVER imports anything from `../notifications/` and has NO
  * fallback branch to that package's `sendEmail()` — Growth Engine
  * outbound must stay on a completely separate reputation path from

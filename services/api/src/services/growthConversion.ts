@@ -9,7 +9,7 @@ import { createCreatorAdmin, type CreateCreatorInput, type Creator } from "./cre
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #9).
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #9).
  * Creator and sales conversion stay on separate, existing domain models
  * — Growth Engine never creates a `Business`/`Customer`/`Subscription`
  * row itself (a sales lead only ever links to a business created

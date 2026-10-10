@@ -1,5 +1,9 @@
 -- Self-serve activation initiative (see
--- docs/decisions/0043-self-serve-activation-foundation.md). Stamped
+-- docs/decisions/0047-self-serve-activation-foundation.md). Renumbered
+-- from 0021 to 0026 during main-branch reconciliation — production
+-- already had a DIFFERENT, unrelated `0021_creator_applications.sql`
+-- applied (see `0027_acquisition_attribution.sql`'s own comment for the
+-- full explanation). Stamped
 -- exactly once, at the real causal moment this business's core value was
 -- first realized: a real quote successfully created through the real,
 -- embed-resolved public estimator (see

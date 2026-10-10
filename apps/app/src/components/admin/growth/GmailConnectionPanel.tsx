@@ -9,7 +9,7 @@ function formatDateTime(iso: string | undefined): string {
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Never
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Never
  * pretends an inbox is connected — the only source of truth is a real
  * `growth_sending_account_credentials` row, read fresh on every page
  * load, never cached/assumed.

@@ -6,7 +6,7 @@ import { rejectCreatorApplicationAction, type RejectApplicationFormState } from 
 
 const initialState: RejectApplicationFormState = {};
 
-/** Rejecting keeps the application row for internal history — it is never deleted (see docs/decisions/0045-creator-applications.md's "Rejection" section). No automatic email is sent to the applicant in V1. */
+/** Rejecting keeps the application row for internal history — it is never deleted (see docs/decisions/0043-creator-applications.md's "Rejection" section). No automatic email is sent to the applicant in V1. */
 export function RejectApplicationForm({ applicationId }: { applicationId: string }) {
   const [state, formAction, pending] = useActionState(rejectCreatorApplicationAction, initialState);
 

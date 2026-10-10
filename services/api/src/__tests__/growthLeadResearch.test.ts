@@ -11,7 +11,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  *
  * The orchestration layer (`researchGrowthLeadWebsite`) is tested here
  * against a real Postgres test database, with the two external-facing

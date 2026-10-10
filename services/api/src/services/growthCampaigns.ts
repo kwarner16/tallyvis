@@ -12,7 +12,7 @@ export type { GrowthCampaign, FollowUpStep } from "../repositories/growthCampaig
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). A campaign can never
+ * docs/decisions/0044-autonomous-growth-engine.md). A campaign can never
  * exceed the global settings' caps/rollout autonomy (spec section 6:
  * "never allow campaigns to exceed global safety limits"; adjustment
  * #10: "never more autonomous than the global setting").
@@ -64,7 +64,7 @@ export async function updateGrowthCampaignAdmin(db: Queryable, session: AuthSess
     targetId: id,
     details: input as Record<string, unknown>,
   });
-  // Phase 2 (ADR 0047) -- discovery criteria was just set/changed on an
+  // Phase 2 (ADR 0045) -- discovery criteria was just set/changed on an
   // already-active campaign; seed the sweep now rather than waiting
   // for a future activate/pause/activate cycle.
   if (updated.active && input.discoveryQuery?.trim()) {
@@ -99,7 +99,7 @@ export async function setGrowthCampaignActiveAdmin(db: Queryable, session: AuthS
     // produces a queue job would otherwise sit inert until some other
     // campaign's activation happened to seed one.
     await enqueueGrowthJobIfAbsent(db, { jobType: "build_campaign_queue", targetType: "campaign", targetId: id });
-    // Phase 2 (ADR 0047) -- same reasoning, for the discover_leads
+    // Phase 2 (ADR 0045) -- same reasoning, for the discover_leads
     // sweep, but only when this campaign actually has discovery
     // criteria configured (discoverLeads() itself still returns
     // nothing without a real provider/criteria either way).

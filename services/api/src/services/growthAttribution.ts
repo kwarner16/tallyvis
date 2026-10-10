@@ -5,7 +5,7 @@ import { normalizeGrowthEmail } from "./growthLeadContacts";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #25/V1
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #25/V1
  * scope note). Automatic attribution is by normalized EMAIL MATCH only —
  * when a business signs up, check for a not-yet-converted sales lead
  * whose primary contact email matches the new owner's email, and if

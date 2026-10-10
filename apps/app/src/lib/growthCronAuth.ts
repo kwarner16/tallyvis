@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #1). The
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #1). The
  * one shared gate every `/api/cron/growth-*` route calls first — Vercel
  * invokes a configured cron job with `Authorization: Bearer
  * ${CRON_SECRET}` (see Vercel's own Cron Jobs docs). Returns a 401

@@ -11,7 +11,7 @@ import * as auditRepo from "../repositories/growthAuditLog";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). CSV/paste lead
+ * docs/decisions/0044-autonomous-growth-engine.md). CSV/paste lead
  * import — spec section 26. Discovery does NOT automatically mean
  * permission to send (section 3): every imported lead lands in
  * `discovered` status and must still pass qualification before it is

@@ -1,7 +1,7 @@
 import { makeId } from "../db/ids";
 import type { Queryable } from "../db/pg/client";
 
-/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0046-autonomous-growth-engine.md). The real admin audit-log table this codebase previously had none of (spec section 27). */
+/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0044-autonomous-growth-engine.md). The real admin audit-log table this codebase previously had none of (spec section 27). */
 
 export interface GrowthAuditLogEntry {
   id: string;

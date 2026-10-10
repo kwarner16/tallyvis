@@ -34,22 +34,6 @@ import type { Queryable } from "../db/pg/client";
  * simple equality match; `sessions` happens to also carry `business_id`
  * (a deliberate denormalization from Phase 9), so it doesn't need one.
  *
- * Autonomous Growth Engine integration (see
- * docs/decisions/0046-autonomous-growth-engine.md): a sales
- * `growth_leads` row can end up pointing at this business two ways — an
- * admin's manual `linkGrowthLeadToExistingBusinessAdmin`, or the fully
- * automatic email-match `attributeGrowthLeadOnBusinessSignup` every new
- * signup runs through — so this is not a rare admin-only edge case.
- * `growth_leads.converted_business_id` is the SAME "detach, never
- * delete" treatment as `creator_referrals`/`creator_commissions` above —
- * it is the growth engine's own operational attribution history, kept
- * even once the business it converted is gone. The various
- * `*_by_user_id`/`actor_user_id` audit columns across the growth tables
- * (and `creator_applications.reviewed_by_user_id`) get the exact same
- * `sales_calls.started_by_user_id` treatment, for the same reason: an
- * admin user's own account living in a `business_id`-owned `users` row
- * must never block that business's deletion.
- *
  * Callers are responsible for wrapping this in a transaction (`db` should
  * be a `withTransaction()` callback's `tx`, not the bare pool) and for any
  * Stripe-side cancellation that must happen BEFORE this runs — see
@@ -57,7 +41,7 @@ import type { Queryable } from "../db/pg/client";
  */
 export async function deleteAllBusinessData(db: Queryable, businessId: string): Promise<void> {
   // Detach retained audit/financial records FIRST (while `users` still
-  // exists, for the sales_calls/growth subqueries below) — never delete these.
+  // exists, for the sales_calls subquery below) — never delete these.
   await db.query(`UPDATE creators SET business_id = NULL WHERE business_id = $1`, [businessId]);
   await db.query(`UPDATE creator_referrals SET business_id = NULL WHERE business_id = $1`, [businessId]);
   await db.query(`UPDATE creator_commissions SET business_id = NULL WHERE business_id = $1`, [businessId]);
@@ -65,11 +49,19 @@ export async function deleteAllBusinessData(db: Queryable, businessId: string): 
     `UPDATE sales_calls SET started_by_user_id = NULL WHERE started_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
   );
-  await db.query(`UPDATE growth_leads SET converted_business_id = NULL WHERE converted_business_id = $1`, [businessId]);
+  // Creator Applications + Autonomous Growth Engine (migrations
+  // 0021-0025 — see docs/decisions/0043-0046) add six more nullable FKs
+  // to `users(id)`/`businesses(id)` with no ON DELETE clause, the same
+  // RESTRICT-by-default hazard as creator_referrals/creator_commissions/
+  // sales_calls above (grepped directly against every 0021-0027
+  // migration file, same discipline as this function's own docstring).
+  // All six are shared growth-engine/review infrastructure, not this
+  // business's own data — detached, never deleted.
   await db.query(
     `UPDATE creator_applications SET reviewed_by_user_id = NULL WHERE reviewed_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
   );
+  await db.query(`UPDATE growth_leads SET converted_business_id = NULL WHERE converted_business_id = $1`, [businessId]);
   await db.query(
     `UPDATE growth_deliverability_checks SET checked_by_user_id = NULL WHERE checked_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
@@ -90,7 +82,7 @@ export async function deleteAllBusinessData(db: Queryable, businessId: string): 
   await db.query(`DELETE FROM benchmark_cases WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM feedback WHERE business_id = $1`, [businessId]);
   // business_acquisition (SEO Growth Engine phase 2 — see
-  // docs/decisions/0044-acquisition-attribution.md) is plain marketing
+  // docs/decisions/0048-acquisition-attribution.md) is plain marketing
   // analytics, not a financial/audit record — deleted outright, same as
   // benchmark_cases/feedback above, never detached like
   // creator_referrals/creator_commissions.

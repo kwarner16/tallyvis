@@ -12,7 +12,7 @@ import { runLeadDiscoveryForCampaign } from "./growthDiscovery";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #1). The
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #1). The
  * ONLY place that dispatches a claimed `growth_jobs` row to its handler
  * — every `apps/app/src/app/api/cron/growth-*` route is a thin
  * CRON_SECRET-verified trigger that calls exactly one function from
@@ -26,7 +26,7 @@ import { runLeadDiscoveryForCampaign } from "./growthDiscovery";
  * where that matters most. `poll_replies` is also not enqueued as a
  * job (there is nothing to claim — it's an account-scoped sweep, not a
  * per-item queue); the `growth-replies` cron route calls
- * `runGrowthRepliesPoll` below directly, which now (Phase 2, ADR 0047)
+ * `runGrowthRepliesPoll` below directly, which now (Phase 2, ADR 0045)
  * does real work when `INBOUND_REPLY_PROVIDER=gmail`, still a no-op
  * under the default `manual` provider.
  */
@@ -76,7 +76,7 @@ async function processJobType(db: Queryable, jobType: GrowthJobType, workerId: s
 
     // Reschedule AFTER completing the job, never before. Found during
     // the Phase 2.5 controlled real-pipeline verification (see
-    // docs/decisions/0048-growth-engine-evidence-grounded-qualification.md):
+    // docs/decisions/0046-growth-engine-evidence-grounded-qualification.md):
     // the original code enqueued the NEXT occurrence from inside the
     // switch-case, before `completeGrowthJob` ran -- at that moment the
     // currently-processing job's own row was still `status = 'claimed'`,

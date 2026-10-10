@@ -13,7 +13,7 @@ import { INSTALL_GUIDE_URL } from "@/lib/urls";
  * docs/decisions/0016-onboarding-billing-embed.md), rebuilt in Phase 15
  * (docs/decisions/0028-mobile-sms-embed-and-growth-updates.md) into a
  * platform picker, and extended again (see
- * docs/decisions/0043-self-serve-activation-foundation.md's "Phase 2"
+ * docs/decisions/0047-self-serve-activation-foundation.md's "Phase 2"
  * addendum) with Wix, Squarespace, and Webflow, plus a recommended-path
  * callout and a one-shot "check now" install-status refresh. Everything
  * here reads from the business's own record loaded server-side (see the

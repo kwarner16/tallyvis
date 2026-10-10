@@ -14,7 +14,7 @@ function sourceLabel(source: string): string {
 
 /**
  * Minimal acquisition view (SEO Growth Engine phase 2 — see
- * docs/decisions/0044-acquisition-attribution.md). Raw counts by
+ * docs/decisions/0048-acquisition-attribution.md). Raw counts by
  * marketing source, deliberately not a BI dashboard: no chart, and no
  * rate shown without its raw numerator/denominator alongside it.
  * "Active subscriptions" by source is included because it's cheap and

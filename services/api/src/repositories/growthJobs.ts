@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 — the durable job queue (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #1). Every
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #1). Every
  * Vercel Cron route is a thin trigger that calls `claimGrowthJobs` and
  * processes the returned batch — no cron route ever scans/mutates
  * business rows directly.

@@ -41,22 +41,23 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   "0018_creator_outreach.sql",
   "0019_dashboard_tour.sql",
   "0020_account_deletion_fk_fix.sql",
-  "0021_business_activation.sql",
-  // Renumbered from 0021 to 0022 during integration/autonomous-growth:
-  // feature/self-serve-activation and feature/seo-growth-engine each
-  // independently claimed "0021" (see each branch's own migration file
-  // comment). self-serve-activation merged first, so acquisition
-  // attribution's migration moved to 0022 here, in its SQL filename, and
-  // in docs/decisions/0044-acquisition-attribution.md.
-  "0022_acquisition_attribution.sql",
-  // Renumbered from 0021-0025 to 0023-0027 during
-  // integration/growth-engine-v2: wip/pre-growth-main-changes (built from
-  // an older main commit) independently claimed 0021-0025, which now
-  // collide with 0021/0022 above. Renumbered sequentially after them; see
-  // docs/decisions/0045 through 0048.
-  "0023_creator_applications.sql",
-  "0024_growth_leads_campaigns.sql",
-  "0025_growth_sending_and_jobs.sql",
-  "0026_growth_suppression_replies_settings.sql",
-  "0027_growth_provider_integration.sql",
+  // 0021-0025: Creator Applications + the Hunter-based outbound Growth
+  // Engine (docs/decisions/0043/0044/0045/0046) — already applied to the
+  // real production database under exactly these filenames before this
+  // list was reconciled with the self-serve activation/acquisition work
+  // below, which is why their numbers are fixed and the two migrations
+  // that follow were renumbered instead. See
+  // docs/decisions/0046-growth-engine-evidence-grounded-qualification.md's
+  // recovery report for the full reconciliation history.
+  "0021_creator_applications.sql",
+  "0022_growth_leads_campaigns.sql",
+  "0023_growth_sending_and_jobs.sql",
+  "0024_growth_suppression_replies_settings.sql",
+  "0025_growth_provider_integration.sql",
+  // 0026-0027: self-serve activation + marketing acquisition attribution
+  // (docs/decisions/0047/0048) — renumbered from 0021/0022 during the
+  // same reconciliation, since production had never applied anything
+  // under those two filenames. See each file's own comment.
+  "0026_business_activation.sql",
+  "0027_acquisition_attribution.sql",
 ];

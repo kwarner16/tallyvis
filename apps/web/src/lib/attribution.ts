@@ -3,7 +3,7 @@ import { APP_URL } from "./urls";
 /**
  * Marketing acquisition attribution — the apps/web (tallyvis.com) half of
  * the SEO Growth Engine's measurement foundation (see
- * docs/decisions/0044-acquisition-attribution.md). Pure, DOM-free logic
+ * docs/decisions/0048-acquisition-attribution.md). Pure, DOM-free logic
  * lives here so it's unit-testable without a browser; `AttributionCapture.tsx`
  * is the thin, untested-by-design wiring that calls into this from actual
  * `window`/`document`/`localStorage` access.

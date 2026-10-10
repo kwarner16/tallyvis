@@ -34,7 +34,7 @@ import { requireAdminContext } from "@/lib/adminSession";
 
 /**
  * Autonomous Growth Engine, Phase 1 — admin Server Actions (see
- * docs/decisions/0046-autonomous-growth-engine.md). Every action calls
+ * docs/decisions/0044-autonomous-growth-engine.md). Every action calls
  * `requireAdminContext()` first, same as every other `/admin/*` action
  * in this codebase; the `services/growth*.ts` functions underneath
  * independently re-check admin access too.
@@ -385,7 +385,7 @@ export async function updatePlanningSettingsAction(_prevState: FormActionState, 
 }
 
 // ---------------------------------------------------------------------------
-// Phase 2 (ADR 0047) — Gmail connection / Approval-mode send
+// Phase 2 (ADR 0045) — Gmail connection / Approval-mode send
 // ---------------------------------------------------------------------------
 
 export async function disconnectGmailAction(formData: FormData): Promise<void> {

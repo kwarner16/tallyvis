@@ -2,7 +2,7 @@
  * `pnpm --filter @tallyvis/api growth:process-jobs [--include-discover]`
  *
  * Local-development job-processing command for the Growth Engine (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  * Vercel Cron does not execute under `pnpm dev` — nothing else running
  * locally ever claims a pending `growth_jobs` row, which is why
  * discovered leads previously sat at "Discovered"/"Not Yet Scored"

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  *
  * `growthWebsiteFetch.test.ts` exercises the real, un-mocked
  * `fetchSafePublicPage` for literal-hostname and unresolvable-hostname

@@ -1,14 +1,14 @@
 -- Autonomous Growth Engine, Phase 1 -- part 2/3 (see
--- docs/decisions/0046-autonomous-growth-engine.md). Sending accounts,
+-- docs/decisions/0044-autonomous-growth-engine.md). Sending accounts,
 -- deliverability checklist records, the email-verification cache, and
 -- the durable growth_jobs work queue every Vercel Cron route reads from
--- (ADR 0046 adjustment #1) rather than scanning/mutating business rows
+-- (ADR 0044 adjustment #1) rather than scanning/mutating business rows
 -- directly from a cron route. Purely additive.
 
 -- Deliberately a completely separate table/identity from any
 -- transactional-email concept -- Growth Engine outbound must never fall
 -- back to or share reputation with services/api/src/notifications/'s
--- EmailProvider (ADR 0046 adjustment #7).
+-- EmailProvider (ADR 0044 adjustment #7).
 CREATE TABLE growth_sending_accounts (
   id TEXT PRIMARY KEY,
   provider TEXT NOT NULL,
@@ -59,7 +59,7 @@ CREATE TABLE growth_email_verifications (
 );
 CREATE UNIQUE INDEX idx_growth_email_verifications_normalized_email ON growth_email_verifications(normalized_email);
 
--- The durable job queue (ADR 0046 adjustment #1). Every scheduled
+-- The durable job queue (ADR 0044 adjustment #1). Every scheduled
 -- pipeline stage (qualify_lead, verify_email, build_campaign_queue,
 -- send_touch, schedule_followup, poll_replies) is a row here; Vercel
 -- Cron routes only ever claim-and-process a bounded batch through

@@ -10,7 +10,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  *
  * `validateLeadResearchOutput` is tested directly and exhaustively —
  * this is the ONE place a model's raw tool output is re-checked before

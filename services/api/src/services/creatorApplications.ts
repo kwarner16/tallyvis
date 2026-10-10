@@ -11,7 +11,7 @@ export type { CreatorApplication, CreatorApplicationStatusFilter } from "../repo
 
 /**
  * Founding Creator Applications V1 (see
- * docs/decisions/0045-creator-applications.md) — the INBOUND counterpart
+ * docs/decisions/0043-creator-applications.md) — the INBOUND counterpart
  * to the Founding Creator Outreach Tracker. Every ADMIN-facing exported
  * function here independently re-verifies admin access, the same
  * `requireAdmin` pattern every other admin service in this codebase

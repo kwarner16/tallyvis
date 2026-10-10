@@ -9,7 +9,7 @@ export type { GrowthJob } from "../repositories/growthJobs";
 
 /**
  * Autonomous Growth Engine, Phase 1 — the durable job queue (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #1). The
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #1). The
  * enqueue/claim/complete/fail functions below are internal (called only
  * from other admin-gated services or from CRON_SECRET-verified cron
  * routes — see growthCron.ts) and have no cross-tenant data of their

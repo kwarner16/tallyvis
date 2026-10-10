@@ -1,5 +1,5 @@
 -- Autonomous Growth Engine, Phase 1 -- part 3/3 (see
--- docs/decisions/0046-autonomous-growth-engine.md). Global suppression,
+-- docs/decisions/0044-autonomous-growth-engine.md). Global suppression,
 -- the manual reply log, global/compliance settings, and a real admin
 -- audit-log table (this codebase had none -- /admin/activity derives a
 -- feed from existing timestamp columns; this is a genuine new table).
@@ -40,7 +40,7 @@ CREATE INDEX idx_growth_replies_lead_id ON growth_replies(lead_id);
 -- Single global settings row (id is always the literal 'default') --
 -- kill switch, rollout mode, and every configurable default threshold.
 -- Never derived from an env var; transitions only through
--- growthSettings.ts's setGlobalRolloutMode (ADR 0046 adjustment #10).
+-- growthSettings.ts's setGlobalRolloutMode (ADR 0044 adjustment #10).
 CREATE TABLE growth_settings (
   id TEXT PRIMARY KEY DEFAULT 'default',
   kill_switch_enabled BOOLEAN NOT NULL DEFAULT FALSE,
@@ -73,7 +73,7 @@ CREATE TABLE growth_compliance_settings (
 );
 
 -- Real admin audit-log table (spec section 27) -- covers every
--- rollout-mode/kill-switch change (ADR 0046 adjustment #10) plus the
+-- rollout-mode/kill-switch change (ADR 0044 adjustment #10) plus the
 -- rest of spec section 27's list (lead discovered/scored, contact
 -- verified, email generated/queued/sent, reply received, follow-up
 -- canceled, suppressed, converted, campaign paused, sending setting

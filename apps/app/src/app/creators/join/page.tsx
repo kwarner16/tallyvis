@@ -3,7 +3,7 @@ import { CreatorApplicationForm } from "@/components/creatorApplications/Creator
 
 /**
  * The public Founding Creator Program application page (see
- * docs/decisions/0045-creator-applications.md). Lives in apps/app, not
+ * docs/decisions/0043-creator-applications.md). Lives in apps/app, not
  * apps/web — this app is the only one with database access (see
  * docs/decisions/0002-app-separation.md), and submitting an application
  * writes a `creator_applications` row. apps/web's `/creators` page links

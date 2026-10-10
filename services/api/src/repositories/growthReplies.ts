@@ -4,11 +4,11 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Append-only reply
+ * docs/decisions/0044-autonomous-growth-engine.md). Append-only reply
  * log — spec section 15. Provenance columns (`campaignId`/
  * `matchedTouchId`/`sendingAccountId`/`providerThreadId`/
  * `providerMessageId`) and idempotent-by-`providerMessageId` insertion
- * added in Phase 2 (ADR 0047) for the real Gmail reply-detection path —
+ * added in Phase 2 (ADR 0045) for the real Gmail reply-detection path —
  * all optional, so the Phase 1 manual-log path (which has none of
  * these) is completely unaffected.
  */

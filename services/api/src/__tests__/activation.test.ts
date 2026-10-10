@@ -12,7 +12,7 @@ const getDb = useTestDb();
 /**
  * Activation must represent a REAL public-estimator submission, not
  * merely "some quote exists" (see
- * docs/decisions/0043-self-serve-activation-foundation.md's "Causal
+ * docs/decisions/0047-self-serve-activation-foundation.md's "Causal
  * activation" addendum). `createQuotePublic` is the one and only writer
  * of `Business.activatedAt` — these tests exercise that function
  * directly, the same way the real `/embed/[id]` → `/estimate/*` wizard

@@ -14,7 +14,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  *
  * The SSRF protection (private/loopback/internal-address rejection) is
  * tested directly against the real, un-bypassed `fetchSafePublicPage` —

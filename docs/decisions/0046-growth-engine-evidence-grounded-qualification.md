@@ -1,11 +1,11 @@
-# 0048 — Autonomous Growth Engine, Phase 2.5: evidence-grounded qualification
+# 0046 — Autonomous Growth Engine, Phase 2.5: evidence-grounded qualification
 
 ## Status
 
 Accepted. Adds an automated company-research step to the existing
 `qualify_lead` job so Hunter-discovered sales leads can be scored on more
-than field presence, without redesigning Phase 1 (ADR 0046) or Phase 2
-(ADR 0047) architecture. The system stays in `shadow` rollout mode
+than field presence, without redesigning Phase 1 (ADR 0044) or Phase 2
+(ADR 0045) architecture. The system stays in `shadow` rollout mode
 throughout; nothing here enables sending, weakens suppression/unsubscribe/
 verification, or lowers `GROWTH_QUALIFICATION_BANDS`.
 

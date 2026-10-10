@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). The real, only store
+ * docs/decisions/0044-autonomous-growth-engine.md). The real, only store
  * of a lead's email addresses — a lead may have more than one contact
  * (adjustment #4). `growth_leads.primary_contact_email`/
  * `primary_normalized_email` are a denormalized cache of the row with

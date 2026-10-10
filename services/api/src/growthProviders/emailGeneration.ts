@@ -3,7 +3,7 @@ import type { PersonalizationFact } from "../repositories/growthLeads";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Spec section 11 +
+ * docs/decisions/0044-autonomous-growth-engine.md). Spec section 11 +
  * ADR adjustment #6: generation is a controlled template fill, never
  * unrestricted free-form AI copy in this phase, and a personalization
  * line is only used if a matching `PersonalizationFact` exists — "never

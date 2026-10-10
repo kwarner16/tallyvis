@@ -3,7 +3,7 @@ import { GrowthProviderError } from "./types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  * A narrow, SEPARATE AI provider abstraction for classifying lead-
  * qualification evidence from a company's own website text — never
  * `@tallyvis/ai` (that package's `AiProvider`/`analyzeProperty` contract

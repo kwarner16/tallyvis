@@ -9,7 +9,7 @@ import { createGrowthUnsubscribeToken } from "./growthUnsubscribe";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). The `schedule_followup`
+ * docs/decisions/0044-autonomous-growth-engine.md). The `schedule_followup`
  * job handler — runs once after each successful send (enqueued by
  * `growthSending.ts`). Drafts the NEXT touch per the campaign's
  * follow-up sequence; it never queues/sends it directly -- that only

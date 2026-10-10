@@ -2,7 +2,7 @@ import { parseTabularImport, type TabularImportConfig } from "./tabularImportPar
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Thin wrapper around
+ * docs/decisions/0044-autonomous-growth-engine.md). Thin wrapper around
  * the shared tokenizer (`tabularImportParsing.ts`) — reused verbatim
  * rather than rebuilt, same as the Sales Call Tracker/Creator Outreach
  * Tracker already do. Pure, no DB access.

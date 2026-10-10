@@ -1,7 +1,7 @@
 import { makeId } from "../db/ids";
 import type { Queryable } from "../db/pg/client";
 
-/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0046-autonomous-growth-engine.md). */
+/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0044-autonomous-growth-engine.md). */
 
 export interface FollowUpStep {
   touchNumber: number;
@@ -25,7 +25,7 @@ export interface GrowthCampaign {
   followUpSequence: FollowUpStep[];
   maxTouches: number;
   minDaysBetweenTouches: number;
-  /** Phase 2 (ADR 0047) — Hunter Discover search criteria. Undefined means discovery is not configured for this campaign. */
+  /** Phase 2 (ADR 0045) — Hunter Discover search criteria. Undefined means discovery is not configured for this campaign. */
   discoveryQuery?: string;
   discoveryLocation?: string;
   createdAt: string;

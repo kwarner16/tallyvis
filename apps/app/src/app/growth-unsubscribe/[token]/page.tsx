@@ -3,7 +3,7 @@ import { getDb, handleGrowthUnsubscribeToken } from "@tallyvis/api";
 /**
  * Autonomous Growth Engine, Phase 1 — the public, non-admin unsubscribe
  * link every outbound campaign email carries (see
- * docs/decisions/0046-autonomous-growth-engine.md, spec section 17).
+ * docs/decisions/0044-autonomous-growth-engine.md, spec section 17).
  * Deliberately a plain Server Component, not a form: visiting the link
  * IS the unsubscribe action, and it is idempotent — visiting it again
  * is a harmless no-op, never an error, and never re-enables contact.

@@ -3,9 +3,9 @@ import { hunterDiscoverCompanies } from "./hunterClient";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, ADR adjustment #5 —
+ * docs/decisions/0044-autonomous-growth-engine.md, ADR adjustment #5 —
  * "Lead discovery must remain provider-driven"), extended in Phase 2
- * (ADR 0047) with a real Hunter.io implementation for SALES leads only.
+ * (ADR 0045) with a real Hunter.io implementation for SALES leads only.
  * `manualOnlyProvider` remains the only implementation for CREATOR
  * leads — Hunter's company-search data isn't the right fit for creator
  * discovery, and the brief explicitly says not to force it; creator

@@ -269,7 +269,7 @@ export {
 } from "./services/creatorReferrals";
 
 // Marketing acquisition attribution (SEO Growth Engine phase 2 — see
-// docs/decisions/0044-acquisition-attribution.md). Deliberately separate
+// docs/decisions/0048-acquisition-attribution.md). Deliberately separate
 // from the Founding Creator Program exports above.
 export { type PendingAcquisitionAttribution } from "./services/acquisitionAttribution";
 export { getAcquisitionOverview, type AcquisitionOverview, type AcquisitionSourceSummary } from "./services/acquisitionOverview";
@@ -381,7 +381,7 @@ export {
 
 // Founding Creator Applications V1 — the inbound counterpart to the
 // Outreach Tracker above (see
-// docs/decisions/0045-creator-applications.md).
+// docs/decisions/0043-creator-applications.md).
 export {
   submitCreatorApplicationPublic,
   listCreatorApplicationsAdmin,
@@ -397,7 +397,7 @@ export {
 } from "./services/creatorApplications";
 
 // Autonomous Growth Engine, Phase 1 — internal lead-gen/outbound-email
-// system (see docs/decisions/0046-autonomous-growth-engine.md). Every
+// system (see docs/decisions/0044-autonomous-growth-engine.md). Every
 // exported function below independently re-checks admin access, the
 // same defense-in-depth every other admin service in this codebase
 // establishes; internal (non-admin-gated) functions are only ever
@@ -494,7 +494,7 @@ export type { GrowthTouch } from "./repositories/growthTouches";
 export { handleGrowthUnsubscribeToken } from "./services/growthUnsubscribe";
 
 // Autonomous Growth Engine, Phase 2 (see
-// docs/decisions/0047-growth-engine-phase-2-providers.md) — Gmail OAuth
+// docs/decisions/0045-growth-engine-phase-2-providers.md) — Gmail OAuth
 // connect flow. `buildGmailAuthorizationUrl`/`exchangeGmailCodeForTokens`/
 // `getGmailProfileEmail` are the low-level Google calls (used only by
 // the `/api/growth/gmail-oauth/{start,callback}` routes); the

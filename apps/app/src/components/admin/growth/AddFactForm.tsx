@@ -6,7 +6,7 @@ import { addPersonalizationFactAction, type FormActionState } from "@/lib/growth
 
 const initialState: FormActionState = {};
 
-/** Spec/ADR 0046 adjustment #6 — every personalization fact must carry evidence (a source), never be invented. */
+/** Spec/ADR 0044 adjustment #6 — every personalization fact must carry evidence (a source), never be invented. */
 export function AddFactForm({ leadId }: { leadId: string }) {
   const [state, action, pending] = useActionState(addPersonalizationFactAction, initialState);
   return (

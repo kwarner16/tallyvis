@@ -7,7 +7,7 @@ export type { GrowthLeadContact } from "../repositories/growthLeadContacts";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #4). The
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #4). The
  * only place `growth_leads.primary_contact_email`/`primary_normalized_email`
  * are written — every caller that adds/changes a lead's contacts goes
  * through this file so that denormalized cache can never drift out of

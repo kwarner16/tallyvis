@@ -23,7 +23,7 @@ export const GOOGLE_OAUTH_COOKIE_MAX_AGE_SECONDS = 10 * 60;
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md) — a
+ * docs/decisions/0045-growth-engine-phase-2-providers.md) — a
  * deliberately SEPARATE set of transient cookies for the Gmail-send/
  * reply-scoped OAuth connect flow (`/api/growth/gmail-oauth/{start,
  * callback}`), never shared with the sign-in flow's cookies above.

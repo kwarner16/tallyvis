@@ -12,7 +12,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Polls each
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Polls each
  * connected Gmail sending account's SENT threads for a genuine reply or
  * a hard bounce. No Pub/Sub/push infrastructure — this runs from the
  * existing `growth-replies` cron sweep.

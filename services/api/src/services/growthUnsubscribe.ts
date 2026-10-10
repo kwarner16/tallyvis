@@ -7,7 +7,7 @@ import { suppressAfterBounceOrUnsubscribe } from "./growthSuppression";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Every outbound
+ * docs/decisions/0044-autonomous-growth-engine.md). Every outbound
  * campaign email carries a real, working unsubscribe link (spec section
  * 17). Token generation/hashing mirrors `services/passwordReset.ts`'s
  * `randomBytes(32).toString("base64url")` + `sha256` hash-at-rest

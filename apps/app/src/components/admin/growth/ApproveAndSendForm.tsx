@@ -9,7 +9,7 @@ const initialState: FormActionState = {};
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md) — the
+ * docs/decisions/0045-growth-engine-phase-2-providers.md) — the
  * Approval-mode "send this one, intentionally" control. Refused server-
  * side by the same single eligibility gate everything else uses if the
  * effective rollout mode is still Shadow, or for any other reason this

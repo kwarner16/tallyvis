@@ -4,7 +4,7 @@ import { requireAdminContext } from "@/lib/adminSession";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). `/admin/growth/*`
+ * docs/decisions/0044-autonomous-growth-engine.md). `/admin/growth/*`
  * sits behind the SAME `requireAdminContext()` gate the parent
  * `/admin/layout.tsx` already applies — this nested layout just adds a
  * sub-nav strip across the Growth Engine's many sections. Every

@@ -21,7 +21,7 @@ import { getGrowthSettingsInternal, getGrowthComplianceSettingsInternal, isCompl
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #2). THE
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #2). THE
  * ONLY place every one of these checks is written. Every send path —
  * the queue builder's drafted->queued auto-promotion, the send_touch job
  * processor's final pre-send check, and the admin preview below — calls
@@ -141,7 +141,7 @@ export async function evaluateOutboundEligibility(db: Queryable, input: Eligibil
   const campaignSentToday = await touchesRepo.countSentGrowthTouchesForCampaignToday(db, campaign.id, todayIso);
   if (campaignSentToday >= campaign.dailyCap) blockers.push(`Campaign has reached its daily cap (${campaign.dailyCap}).`);
 
-  // Global daily cap — the implicit ceiling is the sum of every enabled sending account's own daily limit (no separate global number to keep in sync; see ADR 0046's "What this does NOT touch").
+  // Global daily cap — the implicit ceiling is the sum of every enabled sending account's own daily limit (no separate global number to keep in sync; see ADR 0044's "What this does NOT touch").
   const accounts = await sendersRepo.listGrowthSendingAccounts(db);
   const enabledAccounts = accounts.filter((a) => a.enabled && a.outboundEnabled);
   const globalCap = enabledAccounts.reduce((sum, a) => sum + a.dailyLimit, 0);
@@ -151,7 +151,7 @@ export async function evaluateOutboundEligibility(db: Queryable, input: Eligibil
   }
   if (globalCap > 0 && globalSentToday >= globalCap) blockers.push(`Global daily cap reached (${globalSentToday}/${globalCap} across all sending accounts).`);
 
-  // Allowed day / send window (server/sender local time — see ADR 0046's "Intentionally deferred" for why recipient-local timezone isn't implemented in Phase 1).
+  // Allowed day / send window (server/sender local time — see ADR 0044's "Intentionally deferred" for why recipient-local timezone isn't implemented in Phase 1).
   const now = new Date();
   if (!campaign.allowedDays.includes(now.getDay())) blockers.push(`Today is not an allowed sending day for this campaign.`);
   const hhmm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;

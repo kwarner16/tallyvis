@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Founding Creator Applications V1 (see
- * docs/decisions/0045-creator-applications.md). An application is never
+ * docs/decisions/0043-creator-applications.md). An application is never
  * a `creators` row itself — see `converted_creator_id`'s own comment in
  * the migration for the one safe, explicit link between the two.
  */

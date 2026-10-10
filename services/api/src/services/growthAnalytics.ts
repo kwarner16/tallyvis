@@ -8,7 +8,7 @@ import { getGrowthSettingsInternal } from "./growthSettings";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). This module is
+ * docs/decisions/0044-autonomous-growth-engine.md). This module is
  * READ-ONLY with respect to campaign configuration (adjustment #13) —
  * it computes and displays numbers, and has no import of
  * `growthCampaigns.ts`'s mutation functions, so it is structurally

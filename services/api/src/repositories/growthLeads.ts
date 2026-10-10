@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). A growth lead is
+ * docs/decisions/0044-autonomous-growth-engine.md). A growth lead is
  * never itself a `Business`/`Creator` — see `convertedBusinessId`/
  * `convertedCreatorId`'s own comments for the one safe, explicit link.
  */
@@ -224,7 +224,7 @@ export async function findGrowthLeadsByPrimaryNormalizedEmails(db: Queryable, em
   return result.rows.map(toGrowthLead);
 }
 
-/** Phase 2 (ADR 0047) — a Hunter-discovered candidate often has a domain but no email yet; this is the dedup key for that case. */
+/** Phase 2 (ADR 0045) — a Hunter-discovered candidate often has a domain but no email yet; this is the dedup key for that case. */
 export async function findGrowthLeadByDomain(db: Queryable, domain: string): Promise<GrowthLead | undefined> {
   const result = await db.query<GrowthLeadRow>(`SELECT * FROM growth_leads WHERE lower(domain) = $1 LIMIT 1`, [domain.toLowerCase()]);
   const row = result.rows[0];

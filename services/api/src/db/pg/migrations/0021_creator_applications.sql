@@ -1,5 +1,5 @@
 -- Founding Creator Applications V1 (see
--- docs/decisions/0045-creator-applications.md). The INBOUND counterpart
+-- docs/decisions/0043-creator-applications.md). The INBOUND counterpart
 -- to the Founding Creator Outreach Tracker (migration 0018): someone who
 -- discovers TallyVis on their own applies at the public /creators/join
 -- page, Kyle reviews the application in an admin queue, and approving

@@ -16,7 +16,7 @@ import {
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Completes
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Completes
  * the flow `/api/growth/gmail-oauth/start` began. Admin-only. Exchanges
  * the code for real access/refresh tokens (offline access — unlike the
  * sign-in flow's ID-token-only exchange), confirms via Gmail's own

@@ -11,7 +11,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Owns the
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Owns the
  * Gmail OAuth credential lifecycle for a sending account — connect
  * (called from the `/api/growth/gmail-oauth/callback` route, which has
  * already exchanged the code and confirmed the connected Gmail

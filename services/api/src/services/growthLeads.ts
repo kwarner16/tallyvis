@@ -23,7 +23,7 @@ export type { GrowthLead, PersonalizationFact } from "../repositories/growthLead
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). A growth lead is
+ * docs/decisions/0044-autonomous-growth-engine.md). A growth lead is
  * never itself a `Business`/`Creator` — see `services/growthConversion.ts`
  * for the one safe, explicit link.
  */
@@ -88,7 +88,7 @@ export interface CreateGrowthLeadInternalResult {
 /**
  * The ONE place dedup/suppression-at-creation logic lives — used by
  * both the admin-manual-create path below (`createGrowthLeadAdmin`)
- * AND the Phase 2 (ADR 0047) provider-discovery path
+ * AND the Phase 2 (ADR 0045) provider-discovery path
  * (`services/growthDiscovery.ts`), so a lead arriving from Hunter can
  * never bypass the exact same checks a manually-created one goes
  * through. Dedup is by normalized email OR, when there's no email yet
@@ -270,7 +270,7 @@ export function computeGrowthLeadScore(leadType: string, signalKeys: string[]): 
  * Objectively-determinable signals from fields already stored on the
  * lead, PLUS (for sales leads) evidence-grounded signals from the
  * `researchGrowthLeadWebsite` step below when real evidence exists —
- * see docs/decisions/0048-growth-engine-evidence-grounded-qualification.md.
+ * see docs/decisions/0046-growth-engine-evidence-grounded-qualification.md.
  * Still never guesses: a signal only auto-fires from research when
  * that research actually found supporting evidence (`value: true`);
  * absent/failed research or an "unknown" result contributes nothing,
@@ -314,7 +314,7 @@ export async function autoQualifyGrowthLead(db: Queryable, leadId: string): Prom
   if (!lead) return;
   if (lead.qualificationStatus !== "unscored") return;
 
-  // Phase 2 (ADR 0047) -- contact enrichment runs ONCE, right before
+  // Phase 2 (ADR 0045) -- contact enrichment runs ONCE, right before
   // scoring, so a freshly-discovered lead that still has no contact
   // gets a real chance at one before `relevantEmail`/`identifiableContact`
   // are evaluated below. A no-op for a lead that already has a
@@ -323,7 +323,7 @@ export async function autoQualifyGrowthLead(db: Queryable, leadId: string): Prom
   lead = (await leadsRepo.getGrowthLeadById(db, leadId)) ?? lead;
 
   // Evidence-grounded qualification research (see
-  // docs/decisions/0048-growth-engine-evidence-grounded-qualification.md)
+  // docs/decisions/0046-growth-engine-evidence-grounded-qualification.md)
   // -- right after contact enrichment (which may have just set a
   // name/email) and right before scoring, so the score below reflects
   // whatever evidence research was able to gather. Folded into THIS
@@ -344,7 +344,7 @@ export async function autoQualifyGrowthLead(db: Queryable, leadId: string): Prom
   });
 
   // Found during Shadow-mode diagnosis (see
-  // docs/decisions/0047-growth-engine-phase-2-providers.md's follow-up
+  // docs/decisions/0045-growth-engine-phase-2-providers.md's follow-up
   // note): nothing anywhere else in the codebase ever enqueued a
   // `verify_email` job, so email verification could never run
   // automatically for ANY lead, regardless of source. This is the one
@@ -395,7 +395,7 @@ export async function rejectGrowthLeadAdmin(db: Queryable, session: AuthSession,
  * score. Admin-gated and requires a deliberate, per-lead action (see
  * `AdminGrowthLeadDetailPage`'s "Re-research website" button) — exactly
  * the kind of explicit act
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md's
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md's
  * "do not repeatedly fetch/research unchanged leads unnecessarily" note
  * anticipated as the one legitimate exception to the one-shot guard.
  *

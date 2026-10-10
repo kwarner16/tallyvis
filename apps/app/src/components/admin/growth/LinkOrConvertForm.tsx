@@ -8,7 +8,7 @@ import { linkLeadToBusinessAction, convertLeadToCreatorAction, type FormActionSt
 const initialState: FormActionState = {};
 
 /**
- * Autonomous Growth Engine, Phase 1 (ADR 0046 adjustment #9) — a sales
+ * Autonomous Growth Engine, Phase 1 (ADR 0044 adjustment #9) — a sales
  * lead only ever LINKS to an existing Business (Growth Engine never
  * creates one); a creator lead reuses the existing Founding Creator
  * creation flow unchanged. These stay two separate, explicit actions.

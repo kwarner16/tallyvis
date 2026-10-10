@@ -1,6 +1,6 @@
 /**
  * Autonomous Growth Engine — Phase 1 (internal lead-gen/outbound-email
- * system — see docs/decisions/0046-autonomous-growth-engine.md). Shared
+ * system — see docs/decisions/0043-autonomous-growth-engine.md). Shared
  * between `services/api` (validation, eligibility checks) and `apps/app`
  * (admin UI labels), the same "policy/display constants live in
  * packages/config" shape `salesCallTracker.ts`/`creatorOutreachTracker.ts`
@@ -170,7 +170,7 @@ export const GROWTH_SALES_SCORING_SIGNALS = {
   geographicFit: { points: 10, label: "Good geographic fit" },
   /**
    * Added alongside the Phase 2 evidence-grounded research layer (see
-   * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+   * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
    * `geographicFit` only ever withholds a bonus when evidence is absent —
    * it cannot on its own stop a wrong-country business (e.g. a French or
    * UK window cleaner matched by a US-focused Hunter Discover query) from

@@ -1,4 +1,4 @@
-# 0044 — Marketing acquisition attribution (SEO Growth Engine, phase 2)
+# 0048 — Marketing acquisition attribution (SEO Growth Engine, phase 2)
 
 **Status:** Accepted
 
@@ -185,6 +185,20 @@ activation.sql`. This phase's migration was renumbered to
 `0022_acquisition_attribution.sql` (filename, `MIGRATION_FILENAMES`, and
 the code comment in `repositories/businessAcquisition.ts`) — no change
 to the SQL itself.
+
+**Renumbered again during main-branch reconciliation**: neither of the
+two numbers above survived contact with a THIRD, independently-developed
+branch — the Creator Applications + Hunter-based outbound Growth Engine
+— whose own `0021`–`0025` migrations were, by the time of this
+reconciliation, already applied to the real production database. That
+history is immutable, so `0021_business_activation.sql` and
+`0022_acquisition_attribution.sql` moved to `0026_business_activation.sql`
+and `0027_acquisition_attribution.sql` respectively — again a filename-
+only rename, never a change to either migration's SQL. See
+`docs/decisions/0046-growth-engine-evidence-grounded-qualification.md`'s
+recovery report for the full reconciliation history. ADR numbers for this
+phase and `0043-self-serve-activation-foundation.md` moved too, to `0048`
+and `0047`, for the same reason.
 
 ## Branch integration: `businesses.activated_at`
 

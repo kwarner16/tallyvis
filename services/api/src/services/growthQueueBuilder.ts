@@ -16,7 +16,7 @@ import { sendClaimedGrowthTouch } from "./growthSending";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). The `build_campaign_queue`
+ * docs/decisions/0044-autonomous-growth-engine.md). The `build_campaign_queue`
  * job handler — invoked by a Vercel Cron route via `growthCron.ts`, never
  * called directly from a request. For every qualified, uncontacted
  * candidate lead this creates a `drafted` touch #1 (never auto-sent); it
@@ -118,7 +118,7 @@ export async function listGrowthQueueAdmin(db: Queryable, session: AuthSession, 
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md) — the
+ * docs/decisions/0045-growth-engine-phase-2-providers.md) — the
  * Approval-mode workflow genuinely missing from Phase 1: nothing could
  * previously promote a `drafted` touch except the autonomous-mode
  * auto-promotion in `buildCampaignQueue` above, so there was no way to

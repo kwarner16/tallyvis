@@ -4,7 +4,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). A `growth_touches`
+ * docs/decisions/0044-autonomous-growth-engine.md). A `growth_touches`
  * row IS the email queue entry AND the send-history record — its
  * lifecycle (drafted -> queued -> claimed -> sending -> sent/bounced/
  * failed/canceled) is the queue state. `(lead_id, campaign_id,
@@ -28,9 +28,9 @@ export interface GrowthTouch {
   claimedAt?: string;
   sentAt?: string;
   providerMessageId?: string;
-  /** Phase 2 (ADR 0047) — Gmail conversation id, set once known (either passed in at creation to continue a prior touch's thread, or filled in after send for touch 1). */
+  /** Phase 2 (ADR 0045) — Gmail conversation id, set once known (either passed in at creation to continue a prior touch's thread, or filled in after send for touch 1). */
   providerThreadId?: string;
-  /** Phase 2 (ADR 0047) — our own deterministic RFC 2822 Message-ID, computed from this row's own id at creation time, before any send. Used for In-Reply-To/References chaining and crash reconciliation. */
+  /** Phase 2 (ADR 0045) — our own deterministic RFC 2822 Message-ID, computed from this row's own id at creation time, before any send. Used for In-Reply-To/References chaining and crash reconciliation. */
   messageIdHeader?: string;
   attempts: number;
   lastError?: string;
@@ -100,7 +100,7 @@ export interface CreateGrowthTouchInput {
   scheduledFor?: string;
   /** SHA-256 hash of this email's own unsubscribe link token — see services/growthUnsubscribe.ts. */
   unsubscribeTokenHash?: string;
-  /** Phase 2 (ADR 0047) — set only when this touch should continue a prior touch's Gmail thread (a follow-up); omitted for touch 1, which gets its own new thread once sent. */
+  /** Phase 2 (ADR 0045) — set only when this touch should continue a prior touch's Gmail thread (a follow-up); omitted for touch 1, which gets its own new thread once sent. */
   providerThreadId?: string;
 }
 
@@ -111,7 +111,7 @@ export interface CreateGrowthTouchInput {
  * do nothing" the normal, expected outcome for a queue-builder sweep
  * that runs more than once.
  *
- * `message_id_header` (Phase 2, ADR 0047) is always computed
+ * `message_id_header` (Phase 2, ADR 0045) is always computed
  * deterministically from this row's own freshly-generated id, BEFORE
  * the row is inserted — so it's available to build the RFC 2822
  * message (and to chain a later touch's In-Reply-To/References to it)
@@ -178,7 +178,7 @@ export async function listDraftedTouchesDueForCampaign(db: Queryable, campaignId
   return result.rows.map(toGrowthTouch);
 }
 
-/** Auto-promotion drafted -> queued (ADR 0046's autonomous-mode gate) — only ever called after `evaluateOutboundEligibility` passes. */
+/** Auto-promotion drafted -> queued (ADR 0044's autonomous-mode gate) — only ever called after `evaluateOutboundEligibility` passes. */
 export async function promoteGrowthTouchToQueued(db: Queryable, id: string, sendingAccountId: string, scheduledFor: string): Promise<GrowthTouch | undefined> {
   const now = new Date().toISOString();
   const result = await db.query(
@@ -241,7 +241,7 @@ export async function markGrowthTouchSent(
 }
 
 /**
- * Phase 2 (ADR 0047) safety net — a touch that has been sitting in
+ * Phase 2 (ADR 0045) safety net — a touch that has been sitting in
  * `sending` for too long means the process crashed between Gmail
  * accepting the message and this app recording that fact (or a real
  * provider error that never threw). Moves it to `failed` with a clear

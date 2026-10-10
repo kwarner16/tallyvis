@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). App code never
+ * docs/decisions/0044-autonomous-growth-engine.md). App code never
  * deletes a row here (spec sections 16/17). A suppression may be keyed
  * by email, domain, or both.
  */

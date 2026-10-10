@@ -4,8 +4,8 @@ import { pollGmailForRepliesAndBounces, type GmailReplyPollResult } from "../ser
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md), extended in Phase 2
- * (ADR 0047) with a real Gmail implementation. No Pub/Sub/push
+ * docs/decisions/0044-autonomous-growth-engine.md), extended in Phase 2
+ * (ADR 0045) with a real Gmail implementation. No Pub/Sub/push
  * infrastructure — polling only, staying inside the same cron-sweep
  * architecture every other Growth Engine job already uses. `manual`
  * (Kyle logs a reply by hand) remains available and remains the

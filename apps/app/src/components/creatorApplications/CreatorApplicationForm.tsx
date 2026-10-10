@@ -11,7 +11,7 @@ const INPUT_CLASS =
   "rounded-lg border border-line bg-paper px-4 py-2.5 text-sm text-ink placeholder:text-ink-faint focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong";
 const LABEL_CLASS = "text-sm font-medium text-ink";
 
-/** The public `/creators/join` application form — see docs/decisions/0045-creator-applications.md. Submission only ever creates a `creator_applications` row for Kyle to review; nothing here creates a creator, grants access, or implies acceptance. */
+/** The public `/creators/join` application form — see docs/decisions/0043-creator-applications.md. Submission only ever creates a `creator_applications` row for Kyle to review; nothing here creates a creator, grants access, or implies acceptance. */
 export function CreatorApplicationForm() {
   const [state, formAction, pending] = useActionState(submitCreatorApplicationAction, initialState);
 

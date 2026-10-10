@@ -2,7 +2,7 @@ import { GrowthProviderError } from "./types";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). A small,
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). A small,
  * low-level client for Hunter.io's documented v2 REST API — Discover
  * (company search), Domain Search (emails for a known domain), Email
  * Finder (name + domain -> likely email), Email Verifier. `HUNTER_API_KEY`
@@ -14,7 +14,7 @@ import { GrowthProviderError } from "./types";
  * Discover's request/response shapes below were corrected against a
  * real local Hunter.io Discover call during Shadow-mode diagnosis (the
  * original GET-based implementation always 404'd — see
- * docs/decisions/0047-growth-engine-phase-2-providers.md's incident
+ * docs/decisions/0045-growth-engine-phase-2-providers.md's incident
  * note). Domain Search and Email Verifier were cross-checked against
  * Hunter's own published documentation but NOT yet exercised against a
  * real account in this environment — verify those two before relying
@@ -72,7 +72,7 @@ async function hunterGet<T>(path: string, params: Record<string, string | number
  * parameters as a JSON body rather than query-string params (confirmed
  * directly against a real local Discover call during diagnosis: a GET
  * request to this path returns Hunter's own website 404 page, not a
- * JSON API error — see docs/decisions/0047-growth-engine-phase-2-providers.md's
+ * JSON API error — see docs/decisions/0045-growth-engine-phase-2-providers.md's
  * incident note). `api_key` still goes on the URL, same as every GET
  * call above.
  */

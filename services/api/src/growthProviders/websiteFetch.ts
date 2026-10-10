@@ -5,7 +5,7 @@ import { GrowthProviderError } from "./types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  * A small, deliberately conservative fetcher for a SINGLE public web
  * page, used only to gather qualification evidence from a Hunter-
  * discovered (or manually entered) lead's own company website —

@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). One row per
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). One row per
  * sending account that has completed the Gmail OAuth connect flow.
  * Token VALUES here are always encrypted ciphertext
  * (`growthProviders/credentialEncryption.ts` owns encrypt/decrypt) —

@@ -1,4 +1,4 @@
-# 0043 — Self-Serve Activation: Audit, Activation Definition, and First Slice
+# 0047 — Self-Serve Activation: Audit, Activation Definition, and First Slice
 
 ## Status
 
@@ -85,7 +85,7 @@ confirmed dead end:
    longer requires all five; see that section for the corrected
    definition. Left here as the as-implemented record of this first
    slice.)**
-2. **Migration `0021_business_activation.sql`** — adds
+2. **Migration `0026_business_activation.sql`** — adds
    `businesses.activated_at` (nullable `TEXT`/ISO string, matching every
    other timestamp column in this schema). Purely additive.
    `repositories/businesses.ts` gains `markBusinessActivated` (a
@@ -129,7 +129,7 @@ the `websiteInstalled && testEstimateRun` two-signal bar this section
 settled on was itself found too weak and replaced with a real causal
 signal. Left here as the as-implemented record of that intermediate step.)**
 
-Before migration 0021 ever reaches production, the founder asked for the
+Before migration 0026 ever reaches production, the founder asked for the
 definition itself to be re-examined — `activated_at` is write-once, so this
 had to happen before a single real row could depend on it. The original
 five-criterion AND (plan chosen, pricing edited past the default, branding
@@ -324,7 +324,7 @@ where it's written.
 
 ### D. Event / data model
 
-No new migration. `businesses.activated_at` (migration 0021, already
+No new migration. `businesses.activated_at` (migration 0026, already
 added, not yet applied to production) is unchanged in shape — only its
 write-time semantics tightened. Deliberately NOT added:
 

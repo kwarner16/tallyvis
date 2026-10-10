@@ -7,7 +7,7 @@ import { sanitizeForPublicDisplay } from "./errorSanitization";
 
 /**
  * The public `/creators/join` application form's entry point (see
- * docs/decisions/0045-creator-applications.md). Unauthenticated — no
+ * docs/decisions/0043-creator-applications.md). Unauthenticated — no
  * `requireContext()` — same shape as `publicActions.ts`'s estimator
  * actions. Lives in apps/app (not apps/web) because this app is the only
  * one with database access (see docs/decisions/0002-app-separation.md);

@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/dashboard/EmptyState";
 
 /**
  * Founding Creator Applications V1 — the admin review queue (see
- * docs/decisions/0045-creator-applications.md). Server-side tab
+ * docs/decisions/0043-creator-applications.md). Server-side tab
  * filtering via the URL's own query string, the same plain-`<Link>`
  * pattern `/admin/businesses` already uses — no client JS, no Server
  * Action just to switch tabs.

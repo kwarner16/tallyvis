@@ -7,7 +7,7 @@ import * as auditRepo from "../repositories/growthAuditLog";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md, spec section
+ * docs/decisions/0045-growth-engine-phase-2-providers.md, spec section
  * 2 — "Contact discovery"). Called from `growthLeads.ts`'s
  * `autoQualifyGrowthLead`, immediately before scoring, for any sales
  * lead that still has no primary contact. Uses ONLY Hunter's own
@@ -70,7 +70,7 @@ export async function enrichGrowthLeadContactFromHunter(db: Queryable, leadId: s
     hunterContact: { position: best.position, seniority: best.seniority, department: best.department, type: best.type, confidence: best.confidence },
   };
   // Evidence-grounded qualification (see
-  // docs/decisions/0048-growth-engine-evidence-grounded-qualification.md):
+  // docs/decisions/0046-growth-engine-evidence-grounded-qualification.md):
   // `identifiableContact` requires "an actual named person... from
   // reliable evidence/provider data" -- Hunter's own `first_name`/
   // `last_name` fields on a NAMED (non-generic) contact are exactly

@@ -13,7 +13,7 @@ export type { GrowthReply } from "../repositories/growthReplies";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Spec section 15 —
+ * docs/decisions/0044-autonomous-growth-engine.md). Spec section 15 —
  * when a reply is detected, STOP all automated messages immediately. No
  * inbound-reply provider is credentialed in this phase (see
  * `growthProviders/replyDetection.ts`), so this is Kyle manually logging

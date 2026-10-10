@@ -12,7 +12,7 @@ import {
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Admin-only
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Admin-only
  * (unlike `/api/auth/google/start`, which is public — this always
  * starts from an already-authenticated admin page for one specific
  * sending account). Mirrors that route's state/PKCE cookie dance, but

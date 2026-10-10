@@ -2,7 +2,7 @@ import type { Queryable } from "../db/pg/client";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Single global
+ * docs/decisions/0044-autonomous-growth-engine.md). Single global
  * settings row — kill switch, rollout mode, and every configurable
  * default threshold (adjustment #10: DB-persisted, never derived from an
  * env var). The singleton 'default' row is created lazily on first read

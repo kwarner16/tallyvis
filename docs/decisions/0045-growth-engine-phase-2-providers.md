@@ -1,10 +1,10 @@
-# 0047 — Autonomous Growth Engine, Phase 2: real providers (Hunter + Gmail)
+# 0045 — Autonomous Growth Engine, Phase 2: real providers (Hunter + Gmail)
 
 ## Status
 
 Accepted. Connects Hunter.io (lead discovery, contact enrichment, email
 verification) and Google Workspace/Gmail (outbound sending, reply/bounce
-detection) to the provider abstractions ADR 0046 already defined. This
+detection) to the provider abstractions ADR 0044 already defined. This
 phase explicitly does NOT redesign Phase 1's architecture — the single
 eligibility gate (`evaluateOutboundEligibility`), the `growth_jobs`
 durable queue, rollout-mode persistence/clamping, and the global kill

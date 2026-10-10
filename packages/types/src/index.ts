@@ -244,7 +244,7 @@ export interface Business {
    * NOT a quote from the dashboard's own manual "New quote" flow, and NOT
    * gated on choosing a plan, customizing pricing past the default, or
    * branding the estimator — see
-   * docs/decisions/0043-self-serve-activation-foundation.md's "Causal
+   * docs/decisions/0047-self-serve-activation-foundation.md's "Causal
    * activation" addendum for why an earlier version of this field (merely
    * "the embed loaded once AND some quote exists") was too weak: those
    * two facts could be entirely unrelated to each other. Never cleared

@@ -9,7 +9,7 @@ import { GrowthProviderError } from "../growthProviders/types";
 
 /**
  * Autonomous Growth Engine — evidence-grounded qualification (see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md).
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md).
  * Called from `growthLeads.ts`'s `autoQualifyGrowthLead`, immediately
  * after contact enrichment and immediately before scoring — the
  * smallest change to the existing pipeline: no new job type, no new
@@ -89,7 +89,7 @@ function confidenceToNumber(confidence: "high" | "medium" | "low" | undefined): 
 /**
  * Turns real, evidence-backed research signals into the SAME
  * `PersonalizationFact` shape a manually-added fact already uses — see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md's
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md's
  * "Evidence feeds the existing personalization infrastructure". Never
  * fabricates: only a signal the classifier marked `true`, with real
  * evidence text and a sourceUrl this process actually fetched, becomes a
@@ -139,7 +139,7 @@ export function getLeadResearchRecord(lead: GrowthLead): GrowthLeadResearchRecor
  * to make `researchGrowthLeadWebsite`'s one-shot guard (the presence of
  * `enrichment.research`) run again for a lead whose existing record is
  * known stale or was produced by a since-fixed bug — see
- * docs/decisions/0048-growth-engine-evidence-grounded-qualification.md's
+ * docs/decisions/0046-growth-engine-evidence-grounded-qualification.md's
  * "Intentionally deferred" note on research refresh. Automated
  * `personalizationFacts` entries this lead's PRIOR research run added
  * (tagged `sourceType: "automated_website_research"`) are removed along

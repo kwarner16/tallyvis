@@ -7,7 +7,7 @@ import { createGrowthLeadInternal, SkippedSuppressedCandidateError } from "./gro
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). The
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). The
  * `discover_leads` job handler — invoked by a Vercel Cron route via
  * `growthCron.ts`, mirroring `growthQueueBuilder.ts`'s
  * `build_campaign_queue` shape exactly (a per-campaign sweep). Calls
@@ -32,7 +32,7 @@ export interface DiscoveryRunSummary {
    * inactive/no query configured) — distinguishes "ran and found
    * nothing" from "never attempted," which previously looked identical
    * (all-zero) and gave no signal of why. Found during the first real
-   * Shadow-mode diagnosis (see docs/decisions/0047-growth-engine-phase-2-providers.md).
+   * Shadow-mode diagnosis (see docs/decisions/0045-growth-engine-phase-2-providers.md).
    */
   skippedReason?: string;
 }

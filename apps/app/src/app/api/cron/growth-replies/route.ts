@@ -4,7 +4,7 @@ import { verifyGrowthCronAuth } from "@/lib/growthCronAuth";
 
 /**
  * Autonomous Growth Engine, Phase 1 — polls the inbound-reply provider,
- * extended in Phase 2 (ADR 0047) with a real Gmail implementation.
+ * extended in Phase 2 (ADR 0045) with a real Gmail implementation.
  * Inert under the default `manual` provider (always returns zero
  * results) — Kyle logs real replies by hand through the admin UI
  * unless `INBOUND_REPLY_PROVIDER=gmail` and a sending account is

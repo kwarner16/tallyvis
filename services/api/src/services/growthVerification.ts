@@ -6,7 +6,7 @@ import { verifyEmailAddress } from "../growthProviders/emailVerification";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). The `verify_email`
+ * docs/decisions/0044-autonomous-growth-engine.md). The `verify_email`
  * job handler — caches the result so the same address is never
  * re-verified needlessly (spec section 5). An "invalid" result moves the
  * lead to the non-contactable `invalid_email` status immediately;

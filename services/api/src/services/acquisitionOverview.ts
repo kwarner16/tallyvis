@@ -4,7 +4,7 @@ import { listAcquisitionSummaryRows } from "../repositories/businessAcquisition"
 
 /**
  * The internal CEO/admin view's acquisition breakdown (SEO Growth Engine
- * phase 2, see docs/decisions/0044-acquisition-attribution.md, finished
+ * phase 2, see docs/decisions/0048-acquisition-attribution.md, finished
  * during the integration/autonomous-growth merge with
  * feature/self-serve-activation's `businesses.activated_at`). Raw counts
  * grouped by source, plus how many of those businesses activated — the

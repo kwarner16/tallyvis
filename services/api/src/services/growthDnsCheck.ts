@@ -2,7 +2,7 @@ import { resolveTxt } from "node:dns/promises";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md, spec section
+ * docs/decisions/0045-growth-engine-phase-2-providers.md, spec section
  * 7 — "Authentication readiness"). A genuinely live, read-only DNS
  * check — SPF (a TXT record on the domain itself starting with
  * "v=spf1") and DMARC (a TXT record on `_dmarc.<domain>`) are both

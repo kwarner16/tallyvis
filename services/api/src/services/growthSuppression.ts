@@ -10,7 +10,7 @@ export type { GrowthSuppressionEntry } from "../repositories/growthSuppression";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Suppression overrides
+ * docs/decisions/0044-autonomous-growth-engine.md). Suppression overrides
  * every campaign/sending account (spec section 16) — this is one of the
  * checks `growthEligibility.ts`'s single gate consults; nothing else in
  * the codebase is allowed to bypass it.

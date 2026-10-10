@@ -344,7 +344,7 @@ describe("autoQualifyGrowthLead enqueues the verify_email job the pipeline other
 describe("recurring build_campaign_queue/discover_leads jobs actually reschedule themselves (regression)", () => {
   it("inserts the next build_campaign_queue occurrence only AFTER the current run is marked succeeded, not before", async () => {
     // Found during the Phase 2.5 controlled real-pipeline verification --
-    // see docs/decisions/0048-growth-engine-evidence-grounded-qualification.md.
+    // see docs/decisions/0046-growth-engine-evidence-grounded-qualification.md.
     // The original code enqueued the next occurrence from inside the
     // switch-case, while the currently-processing job's own row was
     // still `status = 'claimed'`; `enqueueGrowthJobIfAbsent`'s dedup

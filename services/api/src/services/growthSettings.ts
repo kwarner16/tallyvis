@@ -13,7 +13,7 @@ export type { GrowthSettings, GrowthComplianceSettings } from "../repositories/g
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md, adjustment #10).
+ * docs/decisions/0044-autonomous-growth-engine.md, adjustment #10).
  * Rollout mode and the global kill switch live ONLY in
  * `growth_settings` — never derived from an env var or deploy state. A
  * missing env var can only ever make a provider throw `not-configured`

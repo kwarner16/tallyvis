@@ -1,7 +1,7 @@
 import { makeId } from "../db/ids";
 import type { Queryable } from "../db/pg/client";
 
-/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0046-autonomous-growth-engine.md). Cache so the same address is never re-verified needlessly (spec section 5). */
+/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0044-autonomous-growth-engine.md). Cache so the same address is never re-verified needlessly (spec section 5). */
 
 export interface GrowthEmailVerification {
   id: string;

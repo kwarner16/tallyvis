@@ -4,7 +4,7 @@ import type { BusinessAcquisition } from "../repositories/businessAcquisition";
 
 /**
  * Marketing acquisition attribution (SEO Growth Engine phase 2 — see
- * docs/decisions/0044-acquisition-attribution.md). Answers "which
+ * docs/decisions/0048-acquisition-attribution.md). Answers "which
  * marketing channel brought this business" — organic search, direct, a
  * UTM-tagged campaign, or a generic referral. This is INTENTIONALLY
  * separate from `services/creatorReferrals.ts`'s "which creator should be

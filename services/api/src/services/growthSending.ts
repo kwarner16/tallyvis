@@ -9,7 +9,7 @@ import { enqueueGrowthJob } from "./growthJobs";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). The `send_touch` job
+ * docs/decisions/0044-autonomous-growth-engine.md). The `send_touch` job
  * handler — invoked by a Vercel Cron route via `growthCron.ts`. This is
  * the ONLY place `sendGrowthOutboundEmail` is called. Protection against
  * a double-send, in order: (1) the job itself was claimed via
@@ -104,7 +104,7 @@ const STUCK_SENDING_TIMEOUT_MINUTES = 10;
 
 /** Claims and sends a bounded batch — the function the `growth-send` cron route calls. */
 export async function processDueGrowthSends(db: Queryable, workerId: string, batchSize: number): Promise<{ sent: number; skipped: number; failed: number }> {
-  // Phase 2 (ADR 0047) safety net — see reclaimStuckSendingGrowthTouches's
+  // Phase 2 (ADR 0045) safety net — see reclaimStuckSendingGrowthTouches's
   // own comment. Run first, every sweep, so a touch can never be
   // silently stuck forever or silently re-attempted.
   await touchesRepo.reclaimStuckSendingGrowthTouches(db, STUCK_SENDING_TIMEOUT_MINUTES);

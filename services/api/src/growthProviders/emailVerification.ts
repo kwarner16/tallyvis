@@ -5,13 +5,13 @@ import type { GrowthEmailVerificationResult } from "@tallyvis/config";
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Spec section 5: never
+ * docs/decisions/0044-autonomous-growth-engine.md). Spec section 5: never
  * send to an address classified "invalid"; "risky"/"unknown" default to
  * NOT sendable (conservative). `heuristicProvider` — syntax + a real DNS
  * MX-record lookup for the domain — is NOT a paid verification API (no
  * mailbox-existence check, no disposable-domain list, no SMTP
  * handshake); it only proves "this domain can plausibly receive mail."
- * Phase 2 (ADR 0047) adds `hunterProvider`, a real paid verification
+ * Phase 2 (ADR 0045) adds `hunterProvider`, a real paid verification
  * API, mapped conservatively below.
  */
 

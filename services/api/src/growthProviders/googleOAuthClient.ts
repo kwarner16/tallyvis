@@ -2,7 +2,7 @@ import { GrowthProviderError } from "./types";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). A deliberately
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). A deliberately
  * SEPARATE, parallel OAuth client from `auth/googleOAuth.ts` — that file
  * is the security-critical sign-in path (`openid email` scope only, ID
  * token only, no refresh token ever persisted) and is NOT touched by

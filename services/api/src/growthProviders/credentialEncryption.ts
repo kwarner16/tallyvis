@@ -3,7 +3,7 @@ import { GrowthProviderError } from "./types";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). AES-256-GCM
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). AES-256-GCM
  * at rest for the one genuinely sensitive new secret this phase
  * introduces — a Gmail OAuth refresh token, which can send real email
  * as the connected inbox for as long as it's valid. `GROWTH_OAUTH_

@@ -1,5 +1,5 @@
 -- Autonomous Growth Engine, Phase 1 -- part 1/3 (internal lead-gen/
--- outbound-email system; see docs/decisions/0046-autonomous-growth-engine.md).
+-- outbound-email system; see docs/decisions/0044-autonomous-growth-engine.md).
 -- Campaigns, leads, a lead's contact points, and the append-only outbound
 -- "touch" history that doubles as the email queue. Purely additive; no
 -- existing table changes shape.
@@ -17,7 +17,7 @@ CREATE TABLE growth_campaigns (
   name TEXT NOT NULL,
   lead_type TEXT NOT NULL,
   active BOOLEAN NOT NULL DEFAULT FALSE,
-  -- DB-persisted, explicit-transition-only (ADR 0046 adjustment #10) --
+  -- DB-persisted, explicit-transition-only (ADR 0044 adjustment #10) --
   -- never derived from an env var or deploy state. Clamped at the
   -- application layer to never be more autonomous than
   -- growth_settings.rollout_mode (see growthCampaigns.ts).
@@ -84,7 +84,7 @@ CREATE TABLE growth_leads (
   enrichment_json TEXT NOT NULL DEFAULT '{}',
   research_summary TEXT,
   -- Structured evidence array: { fact, sourceType, sourceUrl?, retrievedAt, confidence? }[]
-  -- (ADR 0046 adjustment #6) -- the email-generation provider refuses to
+  -- (ADR 0044 adjustment #6) -- the email-generation provider refuses to
   -- fill a placeholder with no matching entry here.
   personalization_facts_json TEXT NOT NULL DEFAULT '[]',
   campaign_id TEXT REFERENCES growth_campaigns(id),
@@ -101,7 +101,7 @@ CREATE TABLE growth_leads (
   unsubscribe_token_hash TEXT,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  -- Creator vs. sales funnels stay distinct (ADR 0046 adjustment #9) -- a
+  -- Creator vs. sales funnels stay distinct (ADR 0044 adjustment #9) -- a
   -- lead can be converted to AT MOST one kind of real entity, never both.
   CONSTRAINT chk_growth_leads_single_conversion_target
     CHECK (converted_business_id IS NULL OR converted_creator_id IS NULL)
@@ -116,7 +116,7 @@ CREATE INDEX idx_growth_leads_campaign_id ON growth_leads(campaign_id);
 CREATE INDEX idx_growth_leads_next_action_at ON growth_leads(next_action_at);
 CREATE INDEX idx_growth_leads_created_at ON growth_leads(created_at);
 
--- The real, only store of a lead's email addresses (ADR 0046 adjustment
+-- The real, only store of a lead's email addresses (ADR 0044 adjustment
 -- #4 -- "do not assume one lead == one email address forever"). Phase 1's
 -- sending logic only ever sends to the row with is_primary = true;
 -- suppression checks are run against EVERY contact of a lead, never just
@@ -141,7 +141,7 @@ CREATE UNIQUE INDEX idx_growth_lead_contacts_one_primary_per_lead ON growth_lead
 -- The append-only per-lead outbound history AND the email queue combined
 -- -- a row's lifecycle (drafted -> queued -> claimed -> sending -> sent/
 -- bounced/failed/canceled) IS the queue state. (lead_id, campaign_id,
--- touch_number) is the stable outbound-message identity (ADR 0046
+-- touch_number) is the stable outbound-message identity (ADR 0044
 -- adjustment #3): a retry reuses the SAME row rather than ever producing
 -- a second one for the same logical message, even if a send_touch job is
 -- wrongly claimed twice.
@@ -155,7 +155,7 @@ CREATE TABLE growth_touches (
   subject TEXT,
   body TEXT,
   -- Which personalization_facts_json entries (by index/fact text) backed
-  -- this specific generated message -- traceability per ADR 0046
+  -- this specific generated message -- traceability per ADR 0044
   -- adjustment #6.
   personalization_facts_used_json TEXT NOT NULL DEFAULT '[]',
   -- SHA-256 hash of this specific email's unsubscribe link token

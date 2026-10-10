@@ -16,6 +16,7 @@ import { getActivePricingConfiguration } from "../repositories/pricingConfigurat
 import { listQuotes as listQuotesForBusiness } from "../repositories/quotes";
 import { listCustomers as listCustomersForBusiness } from "../repositories/customers";
 import * as adminRepo from "../repositories/admin";
+import { countPendingCreatorApplications } from "../repositories/creatorApplications";
 import type {
   AdminActivationRow,
   AdminBusinessCounts,
@@ -25,7 +26,6 @@ import type {
   AdminQuoteCounts,
   AdminRecentEventRow,
 } from "../repositories/admin";
-import { countPendingCreatorApplications } from "../repositories/creatorApplications";
 
 /**
  * Business logic for the internal TallyVis CEO/Admin dashboard (see
@@ -145,7 +145,7 @@ function bucketByDay(timestamps: string[], days: number, now: Date): { date: str
 
 /**
  * Minimal CEO visibility into the self-serve activation funnel (see
- * docs/decisions/0043-self-serve-activation-foundation.md). Deliberately
+ * docs/decisions/0047-self-serve-activation-foundation.md). Deliberately
  * NOT a dedicated analytics platform — just counts/a rate/a median,
  * computed in JS from `businesses.created_at`/`activated_at`, the same
  * "derive from existing timestamp columns" shape `bucketByDay` and
@@ -221,7 +221,7 @@ export interface AdminOverview {
     quotesByDay: { date: string; count: number }[];
   };
   recentActivity: AdminRecentEventRow[];
-  /** Founding Creator Applications V1 (see docs/decisions/0045-creator-applications.md) — the one number this feature's brief says must be impossible for Kyle to miss. */
+  /** Founding Creator Applications V1 (see docs/decisions/0043-creator-applications.md) — the one number this feature's brief says must be impossible for Kyle to miss. */
   creatorApplications: {
     pending: number;
   };

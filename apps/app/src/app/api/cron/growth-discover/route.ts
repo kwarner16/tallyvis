@@ -4,7 +4,7 @@ import { verifyGrowthCronAuth } from "@/lib/growthCronAuth";
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). See
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). See
  * growth-qualify/route.ts's own comment for the shape every Growth
  * Engine cron route shares. Inert under the default `manual` lead
  * discovery provider (returns zero results); does real work only when

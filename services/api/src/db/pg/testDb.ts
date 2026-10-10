@@ -49,7 +49,7 @@ const APP_TABLES = [
   "users",
   "businesses",
   // Autonomous Growth Engine, Phase 1 (see
-  // docs/decisions/0046-autonomous-growth-engine.md). growth_settings/
+  // docs/decisions/0044-autonomous-growth-engine.md). growth_settings/
   // growth_compliance_settings are singleton config rows a test can
   // easily leave mutated for every later `it()` in the same file if
   // they're not truncated — unlike most other tables here, tests can't

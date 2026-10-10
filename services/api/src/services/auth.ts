@@ -139,7 +139,7 @@ export async function signUp(
     }
 
     // Autonomous Growth Engine, Phase 1 (see
-    // docs/decisions/0046-autonomous-growth-engine.md) — email-match lead
+    // docs/decisions/0044-autonomous-growth-engine.md) — email-match lead
     // attribution. Same "only after commit, never mistaken for signup
     // failure" rule as the two calls above.
     try {

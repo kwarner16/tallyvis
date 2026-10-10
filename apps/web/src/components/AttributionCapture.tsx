@@ -12,7 +12,7 @@ import {
 
 /**
  * Marketing acquisition attribution capture (SEO Growth Engine phase 2 —
- * see docs/decisions/0044-acquisition-attribution.md). Renders nothing;
+ * see docs/decisions/0048-acquisition-attribution.md). Renders nothing;
  * mounted once in the root layout. Two jobs:
  *
  *   1. On mount, record this browser's first touch (referrer, UTM params,

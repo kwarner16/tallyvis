@@ -12,7 +12,7 @@ const INPUT_CLASS =
 
 /**
  * The one safe, explicit application -> real Founding Creator approval
- * (see docs/decisions/0045-creator-applications.md's "Approval
+ * (see docs/decisions/0043-creator-applications.md's "Approval
  * architecture" section). Reuses `createCreatorAdmin` entirely
  * unchanged — this form only collects the few fields that function
  * actually requires (a slug) beyond what the application already has.

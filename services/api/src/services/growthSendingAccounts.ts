@@ -12,7 +12,7 @@ export type { GrowthDeliverabilityCheck } from "../repositories/growthDeliverabi
 
 /**
  * Autonomous Growth Engine, Phase 1 (see
- * docs/decisions/0046-autonomous-growth-engine.md). Spec section 7 — a
+ * docs/decisions/0044-autonomous-growth-engine.md). Spec section 7 — a
  * sending account's email/domain must be configured as its own thing,
  * never inherited from transactional email (adjustment #7); this
  * service warns, loudly, if an admin tries to register an account whose
@@ -46,7 +46,7 @@ export async function createGrowthSendingAccountAdmin(
   const transactionalFrom = process.env.EMAIL_FROM_ADDRESS;
   if (transactionalFrom && domainOf(transactionalFrom) === domainOf(input.email)) {
     throw new Error(
-      `"${input.email}" shares a domain with TallyVis's transactional EMAIL_FROM_ADDRESS. Growth Engine sending identity must stay on its own domain, separate from transactional email (see ADR 0046 adjustment #7).`,
+      `"${input.email}" shares a domain with TallyVis's transactional EMAIL_FROM_ADDRESS. Growth Engine sending identity must stay on its own domain, separate from transactional email (see ADR 0044 adjustment #7).`,
     );
   }
   const account = await sendersRepo.createGrowthSendingAccount(db, input);

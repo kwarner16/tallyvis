@@ -1,7 +1,7 @@
 import { makeId } from "../db/ids";
 import type { Queryable } from "../db/pg/client";
 
-/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0046-autonomous-growth-engine.md). */
+/** Autonomous Growth Engine, Phase 1 (see docs/decisions/0044-autonomous-growth-engine.md). */
 
 export interface GrowthDeliverabilityCheck {
   id: string;

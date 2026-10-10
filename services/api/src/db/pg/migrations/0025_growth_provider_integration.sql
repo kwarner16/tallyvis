@@ -1,6 +1,6 @@
 -- Autonomous Growth Engine, Phase 2 -- connecting real providers (see
--- docs/decisions/0047-growth-engine-phase-2-providers.md). Purely
--- additive extensions to the Phase 1 schema (ADR 0046) -- no existing
+-- docs/decisions/0045-growth-engine-phase-2-providers.md). Purely
+-- additive extensions to the Phase 1 schema (ADR 0044) -- no existing
 -- column changes type/meaning, nothing here changes the eligibility
 -- gate or rollout-mode semantics.
 

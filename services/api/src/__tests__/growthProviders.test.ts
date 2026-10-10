@@ -29,7 +29,7 @@ const getDb = useTestDb();
 
 /**
  * Autonomous Growth Engine, Phase 2 (see
- * docs/decisions/0047-growth-engine-phase-2-providers.md). Hunter/Gmail
+ * docs/decisions/0045-growth-engine-phase-2-providers.md). Hunter/Gmail
  * HTTP clients are verified against a LOCAL fake HTTP server standing
  * in for the real API — the exact same convention
  * `stripeProvider.test.ts`/`googleOAuth.test.ts` already establish in
