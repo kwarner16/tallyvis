@@ -83,7 +83,7 @@ export async function deleteAllBusinessData(db: Queryable, businessId: string): 
     [businessId],
   );
   await db.query(
-    `UPDATE growth_sending_accounts SET connected_by_user_id = NULL WHERE connected_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    `UPDATE growth_sending_account_credentials SET connected_by_user_id = NULL WHERE connected_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
   );
 
