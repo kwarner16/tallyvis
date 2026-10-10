@@ -269,7 +269,7 @@ export {
 } from "./services/creatorReferrals";
 
 // Marketing acquisition attribution (SEO Growth Engine phase 2 — see
-// docs/decisions/0044-acquisition-attribution.md). Deliberately separate
+// docs/decisions/0048-acquisition-attribution.md). Deliberately separate
 // from the Founding Creator Program exports above.
 export { type PendingAcquisitionAttribution } from "./services/acquisitionAttribution";
 export { getAcquisitionOverview, type AcquisitionOverview, type AcquisitionSourceSummary } from "./services/acquisitionOverview";
@@ -378,3 +378,151 @@ export {
   type CreatorFollowUpDueEntry,
   type CreatorOutreachMetrics,
 } from "./services/creatorOutreachActivities";
+
+// Founding Creator Applications V1 — the inbound counterpart to the
+// Outreach Tracker above (see
+// docs/decisions/0043-creator-applications.md).
+export {
+  submitCreatorApplicationPublic,
+  listCreatorApplicationsAdmin,
+  getCreatorApplicationDetailAdmin,
+  countPendingCreatorApplicationsAdmin,
+  rejectCreatorApplicationAdmin,
+  approveCreatorApplicationAdmin,
+  type CreatorApplication,
+  type CreatorApplicationStatusFilter,
+  type SubmitCreatorApplicationInput,
+  type RejectCreatorApplicationInput,
+  type ApproveCreatorApplicationInput,
+} from "./services/creatorApplications";
+
+// Autonomous Growth Engine, Phase 1 — internal lead-gen/outbound-email
+// system (see docs/decisions/0044-autonomous-growth-engine.md). Every
+// exported function below independently re-checks admin access, the
+// same defense-in-depth every other admin service in this codebase
+// establishes; internal (non-admin-gated) functions are only ever
+// called from other admin-gated services or from CRON_SECRET-verified
+// cron routes.
+export {
+  createGrowthLeadAdmin,
+  getGrowthLeadDetailAdmin,
+  listGrowthLeadsAdmin,
+  updateGrowthLeadAdmin,
+  addPersonalizationFactAdmin,
+  computeGrowthLeadScore,
+  scoreGrowthLeadAdmin,
+  rejectGrowthLeadAdmin,
+  refreshGrowthLeadResearchAdmin,
+  type GrowthLead,
+  type PersonalizationFact,
+  type GrowthLeadDetail,
+  type UpdateGrowthLeadAdminInput,
+  type AddPersonalizationFactAdminInput,
+  type ScoreReasonEntry,
+  type CreateGrowthLeadAdminInput,
+} from "./services/growthLeads";
+
+export { listGrowthLeadContacts, normalizeGrowthEmail, type GrowthLeadContact } from "./services/growthLeadContacts";
+
+export { getLeadResearchRecord, type GrowthLeadResearchRecord } from "./services/growthLeadResearch";
+
+export {
+  createGrowthCampaignAdmin,
+  listGrowthCampaignsAdmin,
+  getGrowthCampaignAdmin,
+  updateGrowthCampaignAdmin,
+  setGrowthCampaignActiveAdmin,
+  setGrowthCampaignRolloutModeAdmin,
+  type GrowthCampaign,
+  type FollowUpStep,
+} from "./services/growthCampaigns";
+
+export {
+  createGrowthSendingAccountAdmin,
+  listGrowthSendingAccountsAdmin,
+  updateGrowthSendingAccountAdmin,
+  recordGrowthDeliverabilityCheckAdmin,
+  getLatestGrowthDeliverabilityCheckAdmin,
+  type GrowthSendingAccount,
+  type GrowthDeliverabilityCheck,
+  type CreateGrowthSendingAccountAdminInput,
+  type UpdateGrowthSendingAccountAdminInput,
+  type RecordGrowthDeliverabilityCheckAdminInput,
+} from "./services/growthSendingAccounts";
+
+export {
+  getGrowthSettingsAdmin,
+  getGrowthComplianceSettingsAdmin,
+  isComplianceConfigured,
+  setGrowthComplianceSettingsAdmin,
+  getAutonomousRolloutBlockers,
+  setGlobalRolloutModeAdmin,
+  setGlobalKillSwitchAdmin,
+  updateGrowthPlanningSettingsAdmin,
+  type GrowthSettings,
+  type GrowthComplianceSettings,
+  type SetGrowthComplianceSettingsAdminInput,
+  type UpdateGrowthPlanningSettingsAdminInput,
+} from "./services/growthSettings";
+
+export { addGrowthSuppressionAdmin, listGrowthSuppressionAdmin, type GrowthSuppressionEntry, type AddGrowthSuppressionAdminInput } from "./services/growthSuppression";
+
+export { recordGrowthReplyAdmin, listGrowthRepliesAdmin, type GrowthReply, type RecordGrowthReplyAdminInput } from "./services/growthReplies";
+
+export { previewOutboundBatchAdmin, type EligibilityResult, type PreviewEntry } from "./services/growthEligibility";
+
+export {
+  previewGrowthLeadImportAdmin,
+  commitGrowthLeadImportAdmin,
+  type GrowthLeadImportRowStatus,
+  type ClassifiedGrowthLeadImportRow,
+  type GrowthLeadImportClassification,
+  type GrowthLeadImportResult,
+} from "./services/growthImport";
+
+export { linkGrowthLeadToExistingBusinessAdmin, convertGrowthLeadToCreatorAdmin, type ConvertGrowthLeadToCreatorInput } from "./services/growthConversion";
+
+export { getGrowthAnalyticsOverviewAdmin, getGoalCalculatorResultAdmin, type GrowthAnalyticsOverview, type GrowthPeriodMetrics, type GoalCalculatorResult } from "./services/growthAnalytics";
+
+export { listRecentGrowthJobsAdmin, listFailedGrowthJobsAdmin, type GrowthJob } from "./services/growthJobs";
+
+export { listGrowthQueueAdmin, approveAndSendGrowthTouchAdmin } from "./services/growthQueueBuilder";
+export { runLeadDiscoveryForCampaignAdmin, type DiscoveryRunSummary } from "./services/growthDiscovery";
+export { checkGrowthSendingDomainDns, type GrowthDnsCheckResult, type GrowthDnsCheckStatus } from "./services/growthDnsCheck";
+export type { GrowthTouch } from "./repositories/growthTouches";
+
+export { handleGrowthUnsubscribeToken } from "./services/growthUnsubscribe";
+
+// Autonomous Growth Engine, Phase 2 (see
+// docs/decisions/0045-growth-engine-phase-2-providers.md) — Gmail OAuth
+// connect flow. `buildGmailAuthorizationUrl`/`exchangeGmailCodeForTokens`/
+// `getGmailProfileEmail` are the low-level Google calls (used only by
+// the `/api/growth/gmail-oauth/{start,callback}` routes); the
+// `*Admin`/`connectGrowthGmailAccount` functions own the actual
+// credential lifecycle.
+export {
+  buildGmailAuthorizationUrl,
+  exchangeGmailCodeForTokens,
+  getGmailProfileEmail,
+  GROWTH_GMAIL_SCOPES,
+} from "./growthProviders/googleOAuthClient";
+export {
+  connectGrowthGmailAccount,
+  disconnectGrowthGmailAccountAdmin,
+  getGrowthGmailConnectionAdmin,
+  type ConnectGrowthGmailAccountInput,
+} from "./services/growthGmailConnection";
+export type { GrowthSendingAccountCredential } from "./repositories/growthSendingAccountCredentials";
+
+// Cron-only entry points — called exclusively from
+// apps/app/src/app/api/cron/growth-*/route.ts after that route verifies
+// CRON_SECRET; never reachable from a client request.
+export {
+  runGrowthQualifySweep,
+  runGrowthVerifySweep,
+  runGrowthQueueSweep,
+  runGrowthFollowUpSweep,
+  runGrowthSendSweep,
+  runGrowthRepliesPoll,
+  runGrowthDiscoverSweep,
+} from "./services/growthCron";

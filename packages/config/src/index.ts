@@ -38,11 +38,69 @@ export {
 export { firstNameOf, renderOutreachEmail1, renderOutreachEmail2, OUTREACH_EMAIL_SUBJECT_1 } from "./creatorOutreachTemplates";
 
 export {
+  CREATOR_APPLICATION_STATUSES,
+  CREATOR_APPLICATION_STATUS_LABELS,
+  isCreatorApplicationStatus,
+  CREATOR_APPLICATION_PLATFORMS,
+  isCreatorApplicationPlatform,
+  type CreatorApplicationStatus,
+  type CreatorApplicationPlatform,
+} from "./creatorApplications";
+
+export {
   normalizeHexColor,
   getContrastForeground,
   deriveEstimatorTheme,
   type EstimatorThemeVars,
 } from "./branding";
+
+export {
+  GROWTH_LEAD_TYPES,
+  isGrowthLeadType,
+  GROWTH_LEAD_STATUSES,
+  isGrowthLeadStatus,
+  GROWTH_LEAD_STATUS_LABELS,
+  GROWTH_LEAD_NON_CONTACTABLE_STATUSES,
+  isGrowthLeadContactable,
+  GROWTH_QUALIFICATION_STATUSES,
+  isGrowthQualificationStatus,
+  GROWTH_QUALIFICATION_STATUS_LABELS,
+  GROWTH_QUALIFICATION_BANDS,
+  qualificationStatusForScore,
+  GROWTH_SALES_SCORING_SIGNALS,
+  GROWTH_CREATOR_SCORING_SIGNALS,
+  GROWTH_ROLLOUT_MODES,
+  isGrowthRolloutMode,
+  GROWTH_ROLLOUT_MODE_LABELS,
+  rolloutModeRank,
+  GROWTH_AUTONOMOUS_ROLLOUT_MODES,
+  GROWTH_TOUCH_STATUSES,
+  isGrowthTouchStatus,
+  GROWTH_JOB_TYPES,
+  GROWTH_JOB_STATUSES,
+  GROWTH_REPLY_CATEGORIES,
+  isGrowthReplyCategory,
+  GROWTH_REPLY_CATEGORY_LABELS,
+  GROWTH_REPLY_UNSUBSCRIBE_CATEGORIES,
+  GROWTH_SUPPRESSION_REASONS,
+  isGrowthSuppressionReason,
+  GROWTH_EMAIL_VERIFICATION_RESULTS,
+  GROWTH_SENDABLE_VERIFICATION_RESULTS,
+  GROWTH_BOUNCE_TYPES,
+  GROWTH_IMMEDIATE_SUPPRESSION_BOUNCE_TYPES,
+  GROWTH_DEFAULTS,
+  type GrowthLeadType,
+  type GrowthLeadStatus,
+  type GrowthQualificationStatus,
+  type GrowthRolloutMode,
+  type GrowthTouchStatus,
+  type GrowthJobType,
+  type GrowthJobStatus,
+  type GrowthReplyCategory,
+  type GrowthSuppressionReason,
+  type GrowthEmailVerificationResult,
+  type GrowthBounceType,
+} from "./growthEngine";
 
 /**
  * Default pricing rules for the window-cleaning vertical.

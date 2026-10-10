@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { label: "Subscriptions", href: "/admin/subscriptions" },
   { label: "Creators", href: "/admin/creators" },
   { label: "Sales", href: "/admin/sales" },
+  { label: "Growth", href: "/admin/growth" },
   { label: "Activity", href: "/admin/activity" },
   { label: "Feedback", href: "/admin/feedback" },
 ];

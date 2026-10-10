@@ -26,7 +26,7 @@ export const metadata: Metadata = {
  * same steps and caveats shown in the dashboard's own platform picker
  * (`WebsiteInstallClient.tsx`'s `PLATFORM_GUIDES`, which gained dedicated
  * Wix/Squarespace/Webflow tabs alongside this page — see
- * docs/decisions/0043-self-serve-activation-foundation.md's "Phase 2"
+ * docs/decisions/0047-self-serve-activation-foundation.md's "Phase 2"
  * addendum) so the two never contradict each other.
  */
 export default function InstallGuidePage() {

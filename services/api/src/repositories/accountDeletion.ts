@@ -49,11 +49,40 @@ export async function deleteAllBusinessData(db: Queryable, businessId: string): 
     `UPDATE sales_calls SET started_by_user_id = NULL WHERE started_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
     [businessId],
   );
+  // Creator Applications + Autonomous Growth Engine (migrations
+  // 0021-0025 — see docs/decisions/0043-0046) add six more nullable FKs
+  // to `users(id)`/`businesses(id)` with no ON DELETE clause, the same
+  // RESTRICT-by-default hazard as creator_referrals/creator_commissions/
+  // sales_calls above (grepped directly against every 0021-0027
+  // migration file, same discipline as this function's own docstring).
+  // All six are shared growth-engine/review infrastructure, not this
+  // business's own data — detached, never deleted.
+  await db.query(
+    `UPDATE creator_applications SET reviewed_by_user_id = NULL WHERE reviewed_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(`UPDATE growth_leads SET converted_business_id = NULL WHERE converted_business_id = $1`, [businessId]);
+  await db.query(
+    `UPDATE growth_deliverability_checks SET checked_by_user_id = NULL WHERE checked_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_settings SET kill_switch_set_by_user_id = NULL WHERE kill_switch_set_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_audit_log SET actor_user_id = NULL WHERE actor_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
+  await db.query(
+    `UPDATE growth_sending_account_credentials SET connected_by_user_id = NULL WHERE connected_by_user_id IN (SELECT id FROM users WHERE business_id = $1)`,
+    [businessId],
+  );
 
   await db.query(`DELETE FROM benchmark_cases WHERE business_id = $1`, [businessId]);
   await db.query(`DELETE FROM feedback WHERE business_id = $1`, [businessId]);
   // business_acquisition (SEO Growth Engine phase 2 — see
-  // docs/decisions/0044-acquisition-attribution.md) is plain marketing
+  // docs/decisions/0048-acquisition-attribution.md) is plain marketing
   // analytics, not a financial/audit record — deleted outright, same as
   // benchmark_cases/feedback above, never detached like
   // creator_referrals/creator_commissions.

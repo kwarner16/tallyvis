@@ -16,7 +16,7 @@ export interface OnboardingChecklistItem {
 /**
  * Phase 14 — a lightweight, dismissible-for-this-visit onboarding
  * checklist (see docs/decisions/0016-onboarding-billing-embed.md).
- * Reworked (see docs/decisions/0043-self-serve-activation-foundation.md's
+ * Reworked (see docs/decisions/0047-self-serve-activation-foundation.md's
  * "Phase 2" addendum) to separate the two steps that actually demonstrate
  * TallyVis working (`required` — install + test, the same two signals
  * `services/activation.ts`'s `isActivated` reads) from everything else

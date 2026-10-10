@@ -16,6 +16,7 @@ import { createInitialPricingConfiguration } from "../repositories/pricingConfig
 import { notifyAdminOfNewSignup } from "./adminNotifications";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
 import { attributeAcquisition, type PendingAcquisitionAttribution } from "./acquisitionAttribution";
+import { attributeGrowthLeadOnBusinessSignup } from "./growthAttribution";
 import type { Business } from "@tallyvis/types";
 
 const EMAIL_PATTERN = /\S+@\S+\.\S+/;
@@ -135,6 +136,16 @@ export async function signUp(
       await attributeAcquisition(db, createdBusiness.id, pendingAcquisition);
     } catch (err) {
       console.error("signUp: attributeAcquisition failed:", err);
+    }
+
+    // Autonomous Growth Engine, Phase 1 (see
+    // docs/decisions/0044-autonomous-growth-engine.md) — email-match lead
+    // attribution. Same "only after commit, never mistaken for signup
+    // failure" rule as the two calls above.
+    try {
+      await attributeGrowthLeadOnBusinessSignup(db, createdBusiness.id, email);
+    } catch (err) {
+      console.error("signUp: attributeGrowthLeadOnBusinessSignup failed:", err);
     }
   }
 

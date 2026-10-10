@@ -248,7 +248,7 @@ export async function createQuotePublic(
   const quote = await persistPricedQuote(db, businessId, customer.id, input);
 
   // The real causal activation event (see
-  // docs/decisions/0043-self-serve-activation-foundation.md's "Causal
+  // docs/decisions/0047-self-serve-activation-foundation.md's "Causal
   // activation" addendum) — a real quote, through the real public
   // estimator, for this real business. Best-effort: failure here is
   // logged and swallowed inside the function itself, never surfaced to

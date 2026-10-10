@@ -1,0 +1,11 @@
+{
+  "crons": [
+    { "path": "/api/cron/growth-discover", "schedule": "45 5 * * *" },
+    { "path": "/api/cron/growth-qualify", "schedule": "0 */3 * * *" },
+    { "path": "/api/cron/growth-verify", "schedule": "15 */3 * * *" },
+    { "path": "/api/cron/growth-queue", "schedule": "30 */3 * * *" },
+    { "path": "/api/cron/growth-send", "schedule": "0 13-22 * * 1-5" },
+    { "path": "/api/cron/growth-followups", "schedule": "20 13-22 * * 1-5" },
+    { "path": "/api/cron/growth-replies", "schedule": "0 * * * *" }
+  ]
+}

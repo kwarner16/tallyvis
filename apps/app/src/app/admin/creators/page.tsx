@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listCreatorsAdmin, type CreatorAdminListRow } from "@tallyvis/api";
+import { listCreatorsAdmin, countPendingCreatorApplicationsAdmin, type CreatorAdminListRow } from "@tallyvis/api";
 import { formatBasisPointsAsPercent } from "@tallyvis/config";
 import { buttonVariants } from "@tallyvis/ui";
 import { requireAdminContext } from "@/lib/adminSession";
@@ -29,7 +29,10 @@ const STATUS_BADGE_CLASS: Record<CreatorAdminListRow["status"], string> = {
 
 export default async function AdminCreatorsPage() {
   const { db, session } = await requireAdminContext();
-  const { rows, overview } = await listCreatorsAdmin(db, session);
+  const [{ rows, overview }, pendingApplications] = await Promise.all([
+    listCreatorsAdmin(db, session),
+    countPendingCreatorApplicationsAdmin(db, session),
+  ]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -39,9 +42,14 @@ export default async function AdminCreatorsPage() {
           <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Creators / Affiliates</h1>
           <p className="text-ink-soft">The TallyVis Founding Creator Program — referral attribution and commissions.</p>
         </div>
-        <Link href="/admin/creators/outreach" className={buttonVariants({ variant: "outline" })}>
-          Creator Outreach pipeline →
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/admin/creators/applications" className={buttonVariants({ variant: pendingApplications > 0 ? "primary" : "outline" })}>
+            Creator Applications{pendingApplications > 0 ? ` (${pendingApplications} pending)` : ""} →
+          </Link>
+          <Link href="/admin/creators/outreach" className={buttonVariants({ variant: "outline" })}>
+            Creator Outreach pipeline →
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">

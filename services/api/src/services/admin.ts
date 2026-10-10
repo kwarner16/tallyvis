@@ -16,6 +16,7 @@ import { getActivePricingConfiguration } from "../repositories/pricingConfigurat
 import { listQuotes as listQuotesForBusiness } from "../repositories/quotes";
 import { listCustomers as listCustomersForBusiness } from "../repositories/customers";
 import * as adminRepo from "../repositories/admin";
+import { countPendingCreatorApplications } from "../repositories/creatorApplications";
 import type {
   AdminActivationRow,
   AdminBusinessCounts,
@@ -144,7 +145,7 @@ function bucketByDay(timestamps: string[], days: number, now: Date): { date: str
 
 /**
  * Minimal CEO visibility into the self-serve activation funnel (see
- * docs/decisions/0043-self-serve-activation-foundation.md). Deliberately
+ * docs/decisions/0047-self-serve-activation-foundation.md). Deliberately
  * NOT a dedicated analytics platform — just counts/a rate/a median,
  * computed in JS from `businesses.created_at`/`activated_at`, the same
  * "derive from existing timestamp columns" shape `bucketByDay` and
@@ -220,6 +221,10 @@ export interface AdminOverview {
     quotesByDay: { date: string; count: number }[];
   };
   recentActivity: AdminRecentEventRow[];
+  /** Founding Creator Applications V1 (see docs/decisions/0043-creator-applications.md) — the one number this feature's brief says must be impossible for Kyle to miss. */
+  creatorApplications: {
+    pending: number;
+  };
 }
 
 const GROWTH_WINDOW_DAYS = 30;
@@ -242,6 +247,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
     businessTimestamps,
     quoteTimestamps,
     recentActivityRaw,
+    pendingCreatorApplications,
   ] = await Promise.all([
     adminRepo.getBusinessCounts(db, sevenDaysAgoIso, thirtyDaysAgoIso),
     adminRepo.listBusinessActivationTimestamps(db),
@@ -251,6 +257,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
     adminRepo.listBusinessCreatedAtSince(db, thirtyDaysAgoIso),
     adminRepo.listQuoteCreatedAtSince(db, thirtyDaysAgoIso),
     adminRepo.listRecentActivityEvents(db, ACTIVITY_LIMIT_PER_KIND),
+    countPendingCreatorApplications(db),
   ]);
 
   const activation = calculateActivationSummary(activationRows);
@@ -281,6 +288,7 @@ export async function getAdminOverview(db: Queryable, session: AuthSession): Pro
       quotesByDay: bucketByDay(quoteTimestamps, GROWTH_WINDOW_DAYS, now),
     },
     recentActivity,
+    creatorApplications: { pending: pendingCreatorApplications },
   };
 }
 

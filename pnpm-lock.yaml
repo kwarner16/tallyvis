@@ -403,6 +403,9 @@ importers:
 
   services/api:
     dependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^0.127.0
+        version: 0.127.0(zod@4.6.5)
       '@tallyvis/ai':
         specifier: workspace:*
         version: link:../ai

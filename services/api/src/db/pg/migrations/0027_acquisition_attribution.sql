@@ -1,19 +1,26 @@
 -- Marketing acquisition attribution (SEO Growth Engine phase 2 — see
--- docs/decisions/0044-acquisition-attribution.md). Deliberately a SEPARATE
+-- docs/decisions/0048-acquisition-attribution.md). Deliberately a SEPARATE
 -- table from `creator_referrals`: this answers "which marketing channel
 -- brought this business" (SEO/organic, direct, a UTM-tagged campaign,
 -- generic referral), not "which creator should be paid a commission."
 -- Nothing here is ever read by `services/creatorCommissions.ts`, and
 -- nothing in that system is ever read by this one.
 --
--- NOTE: at the time this migration was written, a separate, not-yet-merged
--- branch (feature/self-serve-activation) independently claims migration
--- number 0021 for an unrelated `businesses.activated_at` column. Whichever
--- of the two branches merges second must renumber its migration file (and
--- update migrations.ts's MIGRATION_FILENAMES accordingly) — see this
--- phase's final report, "Branch Integration," for the full explanation.
--- This table is designed to join cleanly to `businesses.activated_at` by
--- `business_id` once that column exists, with no change needed here.
+-- Renumbered from 0022 to 0027 during main-branch reconciliation: this
+-- migration and `0026_business_activation.sql` (together, "System A")
+-- were developed on branches with no visibility into a separate,
+-- independently-developed "System B" — the Creator Applications +
+-- Hunter-based outbound Growth Engine — whose own migrations
+-- (`0021_creator_applications.sql` through
+-- `0025_growth_provider_integration.sql`) were, by the time of
+-- reconciliation, already applied to the real production database.
+-- Production's already-applied history is immutable, so System A's two
+-- migrations moved to the first free slots after it instead. See
+-- docs/decisions/0046-growth-engine-evidence-grounded-qualification.md's
+-- recovery report and this reconciliation's own report for the full
+-- explanation. This table is designed to join cleanly to
+-- `businesses.activated_at` by `business_id` once that column exists
+-- (added in `0026_business_activation.sql`), with no change needed here.
 
 -- One row per business, written at most once (first-touch, immutable) —
 -- the exact `UNIQUE(business_id)`-via-primary-key shape

@@ -3,7 +3,7 @@ import type { Queryable } from "../db/pg/client";
 /**
  * The durable, server-side record of "this business's first touch with
  * tallyvis.com looked like this" — see
- * db/pg/migrations/0022_acquisition_attribution.sql's own comment. Exactly
+ * db/pg/migrations/0027_acquisition_attribution.sql's own comment. Exactly
  * one row per business, at most, enforced by the PRIMARY KEY on
  * business_id: once written, no code path in this repo ever updates it.
  * See services/acquisitionAttribution.ts for the write path.
