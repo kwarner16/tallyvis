@@ -5,9 +5,17 @@ import { useEffect, useState } from "react";
 import { buttonVariants } from "@tallyvis/ui";
 import { LOGIN_URL, SIGNUP_URL } from "@/lib/urls";
 
+/**
+ * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — obsidian/graphite
+ * nav per the brief's "Section 1." Anchor targets updated to match the
+ * rebuilt homepage's section ids (see apps/web/src/app/page.tsx); every
+ * target still resolves on the SAME page, so no link breaks, nothing
+ * external referenced these specific anchor strings (confirmed by a
+ * repo-wide search before renaming them).
+ */
 const NAV_LINKS = [
-  { label: "Product", href: "/#see-what-tallyvis-sees" },
-  { label: "How It Works", href: "/#from-photo-to-quote" },
+  { label: "Product", href: "/#property-scanning" },
+  { label: "How It Works", href: "/#live-estimating" },
   { label: "Industries", href: "/#industries" },
   { label: "Pricing", href: "/#pricing" },
   { label: "About", href: "/about" },
@@ -26,14 +34,14 @@ export function Nav() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-paper/90 backdrop-blur">
+    <header className="sticky top-0 z-50 border-b border-dark-line bg-obsidian/90 backdrop-blur">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6 sm:px-8">
         <Link
           href="/"
-          className="flex items-center gap-2 text-base font-semibold tracking-tight text-ink"
+          className="flex items-center gap-2 text-base font-semibold tracking-tight text-white"
           onClick={() => setOpen(false)}
         >
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-on-dark" />
           Tallyvis
         </Link>
 
@@ -42,7 +50,7 @@ export function Nav() {
             <Link
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+              className="text-sm font-medium text-silver transition-colors hover:text-white"
             >
               {link.label}
             </Link>
@@ -52,7 +60,7 @@ export function Nav() {
         <div className="hidden items-center gap-4 lg:flex">
           <a
             href={LOGIN_URL}
-            className="text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+            className="text-sm font-medium text-silver transition-colors hover:text-white"
           >
             Log in
           </a>
@@ -63,7 +71,7 @@ export function Nav() {
 
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-lg text-ink lg:hidden"
+          className="flex h-10 w-10 items-center justify-center rounded-lg text-white lg:hidden"
           aria-expanded={open}
           aria-controls="mobile-nav"
           aria-label={open ? "Close menu" : "Open menu"}
@@ -87,14 +95,17 @@ export function Nav() {
       </div>
 
       {open ? (
-        <div id="mobile-nav" className="border-t border-line bg-paper px-6 pb-6 pt-2 lg:hidden">
+        <div
+          id="mobile-nav"
+          className="border-t border-dark-line bg-obsidian px-6 pb-6 pt-2 lg:hidden"
+        >
           <nav aria-label="Mobile" className="flex flex-col gap-1">
             {NAV_LINKS.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-2 py-3 text-base font-medium text-ink-soft transition-colors hover:bg-paper-alt hover:text-ink"
+                className="rounded-lg px-2 py-3 text-base font-medium text-silver transition-colors hover:bg-graphite hover:text-white"
               >
                 {link.label}
               </Link>
@@ -102,7 +113,7 @@ export function Nav() {
             <a
               href={LOGIN_URL}
               onClick={() => setOpen(false)}
-              className="rounded-lg px-2 py-3 text-base font-medium text-ink-soft transition-colors hover:bg-paper-alt hover:text-ink"
+              className="rounded-lg px-2 py-3 text-base font-medium text-silver transition-colors hover:bg-graphite hover:text-white"
             >
               Log in
             </a>

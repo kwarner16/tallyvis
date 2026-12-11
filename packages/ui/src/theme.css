@@ -20,9 +20,11 @@
  * hexes, and exist only because the literal value failed a real pairing:
  * `--color-accent-on-dark` (plain `--color-accent` is only 2.95:1 against
  * `--color-charcoal-900`, i.e. the deep-forest surface itself — too low
- * for the decorative accent dots/bars that sit directly on it in
- * AdminShell.tsx and UnderstandsPhysicalWork.tsx; this lightened variant
- * clears 6:1) and `--color-highlight-hover` (the brief specifies the
+ * for the decorative accent dots that sit directly on it in
+ * apps/app/src/components/admin/AdminShell.tsx; this lightened variant
+ * clears 6:1 — also reused by the Phase 2 marketing redesign's own, much
+ * darker obsidian/graphite surfaces, where it clears 6-7.6:1, see
+ * apps/web/src/app/globals.css) and `--color-highlight-hover` (the brief specifies the
  * highlight color itself but not its hover state; this is a slightly
  * deepened lime that still clears 9:1 against forest text). Semantic
  * status colors (error/warning/success — red/amber/green-700/blue
@@ -74,8 +76,18 @@
   --color-highlight: #c5fa49;
   /** Derived — a slightly deepened lime for the highlight button's hover state; the brief specifies the base color but not a hover variant. */
   --color-highlight-hover: #addd44;
-  /** Always dark forest text/icon color on a highlight surface — brief section 3: "Use dark forest text on electric lime backgrounds." White on lime fails contrast badly (1.22:1) and must never be used. */
-  --color-highlight-foreground: #172b23;
+  /**
+   * Dark text/icon color on a highlight surface. Refined in TallyVis V2
+   * Phase 2 (marketing redesign, 2026-12) from Phase 1's forest (#172B23,
+   * 12.19:1 on lime) to obsidian (#101112, 15.43:1 on lime) — that brief's
+   * own "Final color system" states this value directly ("Text on electric
+   * lime: #101112"), and obsidian is strictly higher-contrast than forest
+   * here, so this is a pure improvement applied everywhere `highlight` is
+   * used (both the app's signup/subscribe CTAs and the marketing site's),
+   * not a marketing-only override. White on lime fails contrast badly
+   * (1.22:1) and must never be used.
+   */
+  --color-highlight-foreground: #101112;
 }
 
 @theme inline {

@@ -40,7 +40,7 @@ export const DEMO_CHARACTERISTICS: WindowCleaningCharacteristics = {
  * What the vision pass actually detects before customer confirmation — one
  * window under DEMO_CHARACTERISTICS.windowCount, illustrating a real,
  * everyday failure mode (a window partially hidden behind a tree/car/angle)
- * honestly rather than hiding it. See SeeWhatTallyvisSees's confirmation
+ * honestly rather than hiding it. See PropertyScanning.tsx's confirmation
  * step: the customer corrects 7 -> 8, and the price updates to match —
  * demonstrating that Tallyvis surfaces uncertainty instead of silently
  * guessing, without ever showing a raw confidence score or AI schema.
@@ -74,7 +74,11 @@ export const ANALYSIS_STEPS: AnalysisStep[] = [
   { atMs: 0, status: "Analyzing image..." },
   { atMs: 500, status: "Detecting windows...", revealDetectionIds: ["window-upper-03"] },
   { atMs: 900, status: "Detecting windows...", revealDetectionIds: ["window-lower-01"] },
-  { atMs: 1250, status: "7 windows detected — 1 partially obscured", revealCharacteristics: ["windows"] },
+  {
+    atMs: 1250,
+    status: "7 windows detected — 1 partially obscured",
+    revealCharacteristics: ["windows"],
+  },
   {
     atMs: 1600,
     status: "1 story detected",

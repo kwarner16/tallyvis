@@ -1,25 +1,26 @@
 import type { Metadata } from "next";
 import { Hero } from "@/components/Hero";
-import { PhotoToQuote } from "@/components/PhotoToQuote";
-import { SeeWhatTallyvisSees } from "@/components/SeeWhatTallyvisSees";
-import { BusinessControl } from "@/components/BusinessControl";
-import { BusinessDashboard } from "@/components/BusinessDashboard";
-import { Confidence } from "@/components/Confidence";
-import { WebsiteEmbed } from "@/components/WebsiteEmbed";
+import { PropertyScanning } from "@/components/PropertyScanning";
+import { LiveEstimating } from "@/components/LiveEstimating";
+import { CustomerWorkflow } from "@/components/CustomerWorkflow";
 import { Industries } from "@/components/Industries";
-import { TechPipeline } from "@/components/TechPipeline";
-import { DataFlywheel } from "@/components/DataFlywheel";
-import { UnderstandsPhysicalWork } from "@/components/UnderstandsPhysicalWork";
 import { Pricing } from "@/components/Pricing";
+import { Faq } from "@/components/Faq";
 import { FinalCta } from "@/components/FinalCta";
 import { JsonLdScript, softwareApplicationJsonLd } from "@/lib/structuredData";
 
 /**
+ * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — homepage rebuilt
+ * around the brief's required customer narrative (show the outcome ->
+ * explain the intelligence -> demonstrate estimating -> explain the
+ * automated journey -> show industries -> present pricing -> resolve
+ * objections -> convert). 9 sections, down from the previous 13 — see
+ * the implementation report for exactly which old sections were
+ * retired, merged into a new section's copy, or kept as-is.
+ *
  * Phase 15 SEO foundation (see
- * docs/decisions/0028-mobile-sms-embed-and-growth-updates.md) — previously
- * relied entirely on the root layout's default title/description. An
- * explicit canonical here also matters since this is the page every other
- * route's internal links ultimately point back to.
+ * docs/decisions/0028-mobile-sms-embed-and-growth-updates.md) — metadata
+ * unchanged by this redesign.
  */
 export const metadata: Metadata = {
   title: "AI-Assisted Window Cleaning Estimates From Customer Photos",
@@ -33,17 +34,12 @@ export default function Home() {
     <>
       <JsonLdScript data={softwareApplicationJsonLd()} />
       <Hero />
-      <PhotoToQuote />
-      <SeeWhatTallyvisSees />
-      <BusinessControl />
-      <BusinessDashboard />
-      <Confidence />
-      <WebsiteEmbed />
+      <PropertyScanning />
+      <LiveEstimating />
+      <CustomerWorkflow />
       <Industries />
-      <TechPipeline />
-      <DataFlywheel />
-      <UnderstandsPhysicalWork />
       <Pricing />
+      <Faq />
       <FinalCta />
     </>
   );
