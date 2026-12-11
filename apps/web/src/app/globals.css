@@ -75,30 +75,3 @@
     transition: none;
   }
 }
-
-/*
- * TallyVis V2 Phase 2 (marketing redesign) — the property-scanning
- * section's scan-line sweep (PropertyScanningFrame.tsx). Deliberately
- * animates `top` (a percentage LENGTH, which CSS always resolves against
- * the containing block) rather than `transform: translateY()` (which
- * ALWAYS resolves against the animated element's OWN box, never its
- * container — not a browser bug, just how CSS transforms work; this is
- * exactly why @tallyvis/ui/theme.css's `scan`/`scan-once` keyframes
- * require a caller-supplied fixed-pixel `--scan-sweep` value instead of a
- * plain percentage). `top` needs no such value and stays correct at
- * every responsive size automatically, since `PropertyScanningFrame` is
- * aspect-ratio/percentage sized, not fixed-pixel.
- */
-@keyframes scan-sweep-top {
-  0% {
-    top: 0%;
-    opacity: 0;
-  }
-  8% {
-    opacity: 1;
-  }
-  100% {
-    top: 100%;
-    opacity: 0;
-  }
-}

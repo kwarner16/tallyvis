@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Hero } from "@/components/Hero";
-import { PropertyScanning } from "@/components/PropertyScanning";
+import { IntroducingTallyvis } from "@/components/IntroducingTallyvis";
+import { ProductDashboardSection } from "@/components/ProductDashboardSection";
+import { BuiltInIntelligence } from "@/components/BuiltInIntelligence";
 import { LiveEstimating } from "@/components/LiveEstimating";
 import { CustomerWorkflow } from "@/components/CustomerWorkflow";
 import { Industries } from "@/components/Industries";
@@ -10,17 +11,22 @@ import { FinalCta } from "@/components/FinalCta";
 import { JsonLdScript, softwareApplicationJsonLd } from "@/lib/structuredData";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — homepage rebuilt
- * around the brief's required customer narrative (show the outcome ->
- * explain the intelligence -> demonstrate estimating -> explain the
- * automated journey -> show industries -> present pricing -> resolve
- * objections -> convert). 9 sections, down from the previous 13 — see
- * the implementation report for exactly which old sections were
- * retired, merged into a new section's copy, or kept as-is.
+ * TallyVis V2 Phase 2.1 (final visual refinement, 2026-12) — homepage
+ * rebalanced to a 43/47/8/2 dark/light/green/lime distribution per the
+ * owner's "too dark" feedback on Phase 2, and reordered into:
  *
- * Phase 15 SEO foundation (see
- * docs/decisions/0028-mobile-sms-embed-and-growth-updates.md) — metadata
- * unchanged by this redesign.
+ *   Nav (white) -> Introducing TallyVis (white, NEW, brand-first, owns
+ *   the page's one <h1>) -> Living product dashboard (obsidian) ->
+ *   Built-in intelligence (soft white, NEW — replaces the removed
+ *   PropertyScanning house-scanning section entirely) -> Live estimating
+ *   engine (obsidian, unchanged) -> Automated customer workflow (white,
+ *   was forest) -> Industries (soft white, was obsidian) -> Pricing
+ *   (graphite, unchanged) -> FAQ (white, was obsidian) -> Final
+ *   conversion (deep forest — the brief's one approved forest section,
+ *   relocated here) -> Footer (obsidian).
+ *
+ * See the implementation report for exactly which Phase 2 sections were
+ * removed, converted, or left unchanged, and why.
  */
 export const metadata: Metadata = {
   title: "AI-Assisted Window Cleaning Estimates From Customer Photos",
@@ -33,8 +39,9 @@ export default function Home() {
   return (
     <>
       <JsonLdScript data={softwareApplicationJsonLd()} />
-      <Hero />
-      <PropertyScanning />
+      <IntroducingTallyvis />
+      <ProductDashboardSection />
+      <BuiltInIntelligence />
       <LiveEstimating />
       <CustomerWorkflow />
       <Industries />

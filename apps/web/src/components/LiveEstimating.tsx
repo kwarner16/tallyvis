@@ -3,12 +3,11 @@ import { LiveEstimatingDemo } from "./LiveEstimatingDemo";
 import { Reveal } from "./Reveal";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — "Section 4: Live
- * estimating engine." Absorbs the old `BusinessControl.tsx`/
- * `TechPipeline.tsx` core message (business controls pricing, AI only
- * assists) into this section's supporting copy rather than keeping them
- * as separate sections — the brief's 9-section structure is deliberately
- * leaner than the previous 13-section homepage.
+ * TallyVis V2 — "Section 5: Live estimating engine" (Phase 2.1
+ * renumbering; background and content unchanged — the brief explicitly
+ * keeps this section dark: "graphite or obsidian"). Originally absorbed
+ * the old `BusinessControl.tsx`/`TechPipeline.tsx` core message (business
+ * controls pricing, AI only assists) into this section's supporting copy.
  */
 export function LiveEstimating() {
   return (

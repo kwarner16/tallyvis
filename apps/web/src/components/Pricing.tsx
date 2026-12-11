@@ -5,30 +5,24 @@ import { Reveal } from "./Reveal";
 import { SIGNUP_URL } from "@/lib/urls";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — "Section 7:
- * Pricing," restyled as charcoal cards on the dark marketing background.
+ * TallyVis V2 — "Section 8: Pricing" (Phase 2.1 renumbering; background
+ * unchanged — this phase's brief again explicitly keeps it dark:
+ * "obsidian or graphite").
  *
- * STOPPED AND FLAGGED, PER THE BRIEF'S OWN INSTRUCTIONS — NOT A
- * STYLING-ONLY CHANGE: the brief's "intended commercial pricing
- * structure" lists NEW figures (Starter $29/mo, Growth $59/mo, Pro
- * $99/mo, plus annual pricing) that differ from the real, currently live
- * `PLANS` below (Starter $69, Growth $159, Pro $299 —
- * packages/config/src/plans.ts, wired to real Stripe Price ids and real
- * Checkout). The SAME brief also says, directly: "Do not independently
- * hardcode prices that could diverge from checkout," "Use the shared
- * subscription configuration as the source of truth," and "This redesign
- * does not authorize live Stripe modifications." Those three instructions
- * together rule out putting $29/$59/$99 in this file: that would display
- * a price nobody is actually charged. This section therefore still reads
- * PLANS exactly as it did before this redesign — whatever the real plans
- * say, correctly, always matching checkout — restyled only. Updating the
- * real prices (packages/config/src/plans.ts + real Stripe Price objects)
- * is a material billing decision requiring explicit separate owner
- * action; see the implementation report. No annual-billing toggle exists
- * either — `Plan` has no yearly price field and `createCheckoutSessionForPlan`
- * only ever creates a single monthly-interval subscription; adding real
- * annual billing is a new feature, not a redesign, and is out of scope
- * here for the same reason.
+ * STILL STOPPED AND FLAGGED, PER BOTH BRIEFS' OWN INSTRUCTIONS — NOT A
+ * STYLING-ONLY CHANGE: Phase 2.1's brief repeats the same proposed new
+ * figures (Starter $29/mo, Growth $59/mo, Pro $99/mo, plus annual
+ * pricing) as Phase 2's did, and adds, again, directly: "Do not display
+ * these prices until the corresponding billing implementation supports
+ * them" and "Do not modify live Stripe resources as part of this visual
+ * refinement." This section therefore still reads the REAL, live `PLANS`
+ * below (Starter $69, Growth $159, Pro $299 —
+ * packages/config/src/plans.ts, wired to real Stripe Price ids) exactly
+ * as it did before this phase — restyled only, never diverging from
+ * checkout. See the implementation report for what updating the real
+ * prices would require. No annual-billing toggle exists either — `Plan`
+ * has no yearly price field and `createCheckoutSessionForPlan` only ever
+ * creates a single monthly-interval subscription.
  */
 const ENTERPRISE_TIER = {
   name: "Enterprise",

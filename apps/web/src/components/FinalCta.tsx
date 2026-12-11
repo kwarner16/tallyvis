@@ -3,15 +3,18 @@ import { Reveal } from "./Reveal";
 import { SIGNUP_URL } from "@/lib/urls";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — "Section 9: Final
- * conversion." One dominant lime CTA only — the brief explicitly says
- * "Avoid adding competing calls to action," so the prior secondary
- * "See how it works" outline button is removed here (it still exists,
- * unchanged, as Hero's own secondary CTA earlier on the page).
+ * TallyVis V2 — "Section 10: Final conversion." Phase 2.1 (2026-12 final
+ * visual refinement) moves this from graphite to deep forest
+ * (`bg-charcoal-900`, exactly `#172B23`) — the brief's ONE approved
+ * forest section, relocated here from the old Customer Workflow section
+ * (now white, see CustomerWorkflow.tsx). One dominant lime CTA only — the
+ * brief explicitly says "Avoid adding competing calls to action," so no
+ * secondary button appears here (the secondary CTA now lives earlier, in
+ * `IntroducingTallyvis.tsx`'s "Explore TallyVis").
  */
 export function FinalCta() {
   return (
-    <section id="final-cta" className="bg-graphite py-24">
+    <section id="final-cta" className="bg-charcoal-900 py-24">
       <Container>
         <Reveal className="mx-auto flex max-w-xl flex-col items-center gap-6 text-center">
           <h2 className="text-3xl font-semibold tracking-tight text-white sm:text-4xl">

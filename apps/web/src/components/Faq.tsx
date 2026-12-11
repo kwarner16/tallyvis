@@ -3,14 +3,13 @@ import { Container, SectionHeading } from "@tallyvis/ui";
 import { Reveal } from "./Reveal";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — "Section 8: FAQ."
- * New section; no prior equivalent existed on the homepage. Uses native
- * <details>/<summary> — keyboard-accessible (Enter/Space toggle, Tab
- * order) with zero custom JS, rather than building a disclosure widget
- * from scratch. Every answer is grounded in verified current behavior —
- * see each entry's own source note below for exactly what was checked;
- * none asserts a security/privacy/performance/accuracy claim beyond what
- * the code and the Privacy Policy actually support.
+ * TallyVis V2 — "Section 9: FAQ." Phase 2.1 (2026-12 final visual
+ * refinement) moves this from obsidian to pure white, per the owner's
+ * "too dark" feedback — content/logic unchanged from Phase 2. Uses
+ * native <details>/<summary> — keyboard-accessible (Enter/Space toggle,
+ * Tab order) with zero custom JS. Every answer is grounded in verified
+ * current behavior; none asserts a claim beyond what the code and the
+ * Privacy Policy actually support.
  */
 const trialDays = getTrialDaysForNewSubscription();
 
@@ -55,14 +54,14 @@ const FAQS = [
 
 export function Faq() {
   return (
-    <section id="faq" className="border-t border-dark-line bg-obsidian py-24">
+    <section id="faq" className="border-t border-line bg-white py-24">
       <Container className="flex flex-col gap-10">
-        <SectionHeading tone="dark" eyebrow="Questions" heading="Frequently asked." />
+        <SectionHeading eyebrow="Questions" heading="Frequently asked." />
 
-        <Reveal className="mx-auto flex w-full max-w-2xl flex-col divide-y divide-dark-line">
+        <Reveal className="mx-auto flex w-full max-w-2xl flex-col divide-y divide-line">
           {FAQS.map((item) => (
             <details key={item.q} className="group py-5">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-white marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-on-dark">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-base font-medium text-ink marker:content-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong">
                 {item.q}
                 <svg
                   aria-hidden="true"
@@ -70,12 +69,12 @@ export function Faq() {
                   fill="none"
                   stroke="currentColor"
                   strokeWidth={1.5}
-                  className="h-4 w-4 shrink-0 text-silver transition-transform group-open:rotate-45"
+                  className="h-4 w-4 shrink-0 text-accent-strong transition-transform group-open:rotate-45"
                 >
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m-8-8h16" />
                 </svg>
               </summary>
-              <p className="mt-3 text-sm leading-relaxed text-silver">{item.a}</p>
+              <p className="mt-3 text-sm leading-relaxed text-ink-soft">{item.a}</p>
             </details>
           ))}
         </Reveal>

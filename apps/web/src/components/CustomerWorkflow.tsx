@@ -2,22 +2,19 @@ import { Container, SectionHeading } from "@tallyvis/ui";
 import { Reveal } from "./Reveal";
 
 /**
- * TallyVis V2 Phase 2 (marketing redesign, 2026-12) — "Section 5:
- * Autonomous customer workflow" (approved visualization concept C). The
- * brief's one approved deep-forest section — `bg-charcoal-900` is exactly
- * `#172B23` (see @tallyvis/ui/theme.css: "Dark sections... literally
- * painted in the main brand color"), so this reuses the existing shared
- * token rather than adding a new one.
- *
- * Every step below corresponds to a real, verified code path — not an
- * aspirational description: (1)-(2) `/embed/[embedId]` -> `/estimate/*`
- * (apps/app); (3) `analyzePropertyPublic` (services/api); (4)-(5)
- * `calculateWindowCleaningEstimate` against the business's own
+ * TallyVis V2 — "Section 6: Automated customer workflow" (approved
+ * visualization concept C). Phase 2.1 (2026-12 final visual refinement)
+ * converts this from deep forest to pure white, per the owner's "too
+ * dark" feedback — the brief's ONE approved forest section moves to
+ * Final Conversion instead (see FinalCta.tsx). Content/verification
+ * notes below are unchanged from Phase 2: every step still corresponds
+ * to a real, verified code path — (1)-(2) `/embed/[embedId]` ->
+ * `/estimate/*` (apps/app); (3) `analyzePropertyPublic` (services/api);
+ * (4)-(5) `calculateWindowCleaningEstimate` against the business's own
  * `PricingConfiguration`; (6) `createQuotePublic` + the dashboard's
- * share-link flow (`generateShareLink`/`sendQuoteEmail`,
- * docs/decisions/0012); (7) `acceptQuoteByToken`. No step here implies
- * TallyVis books an appointment, takes payment, or completes a service —
- * none of those exist in this codebase.
+ * share-link flow (`generateShareLink`/`sendQuoteEmail`, docs/decisions
+ * /0012); (7) `acceptQuoteByToken`. No step implies TallyVis books an
+ * appointment, takes payment, or completes a service — none exist here.
  */
 const STEPS = [
   {
@@ -91,46 +88,52 @@ const STEPS = [
 
 export function CustomerWorkflow() {
   return (
-    <section id="customer-workflow" className="bg-charcoal-900 py-24">
+    <section id="customer-workflow" className="border-t border-line bg-white py-24">
       <Container className="flex flex-col gap-12">
         <SectionHeading
-          tone="dark"
-          eyebrow="Autonomous customer workflow"
+          eyebrow="Automated customer workflow"
           heading="From first visit to accepted quote."
           description="Every step below is real, verified functionality — not a roadmap. TallyVis never books an appointment, takes payment, or completes the job itself; the business stays in control of all of that."
         />
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((step, i) => (
-            <Reveal key={step.title} delayMs={i * 90} className="flex flex-col gap-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent-on-dark bg-charcoal-800">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                    className="h-5 w-5 text-accent-on-dark"
-                  >
-                    {step.icon}
-                  </svg>
-                </span>
-                <span className="text-xs font-semibold uppercase tracking-[0.15em] text-accent-on-dark">
-                  {String(i + 1).padStart(2, "0")}
-                </span>
-              </div>
-              <h3 className="text-base font-semibold text-white">{step.title}</h3>
-              <p className="text-sm leading-relaxed text-paper/70">{step.description}</p>
-            </Reveal>
-          ))}
+        <div className="relative">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute left-0 right-0 top-5 hidden h-px bg-line lg:block"
+          />
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {STEPS.map((step, i) => (
+              <Reveal key={step.title} delayMs={i * 90} className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <span className="relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-accent bg-white">
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={1.5}
+                      className="h-5 w-5 text-accent-strong"
+                    >
+                      {step.icon}
+                    </svg>
+                  </span>
+                  <span className="text-xs font-semibold uppercase tracking-[0.15em] text-accent-strong">
+                    {String(i + 1).padStart(2, "0")}
+                  </span>
+                </div>
+                <h3 className="text-base font-semibold text-ink">{step.title}</h3>
+                <p className="text-sm leading-relaxed text-ink-soft">{step.description}</p>
+              </Reveal>
+            ))}
+          </div>
         </div>
 
         <Reveal
           delayMs={STEPS.length * 90}
-          className="mx-auto w-full max-w-xs rounded-2xl border border-line bg-paper p-4"
+          className="mx-auto w-full max-w-xs rounded-2xl border border-line bg-paper-alt p-4"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.15em] text-ink-faint">
+          <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.15em] text-ink-faint">
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-accent" />
             Quote ready
           </p>
           <div className="mt-2 flex items-center justify-between">
