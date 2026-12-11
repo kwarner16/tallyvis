@@ -56,7 +56,7 @@ export function Nav() {
           >
             Log in
           </a>
-          <a href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+          <a href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
             Start free
           </a>
         </div>
@@ -111,7 +111,7 @@ export function Nav() {
             <a
               href={SIGNUP_URL}
               onClick={() => setOpen(false)}
-              className={buttonVariants({ variant: "primary", className: "w-full" })}
+              className={buttonVariants({ variant: "highlight", className: "w-full" })}
             >
               Start free
             </a>

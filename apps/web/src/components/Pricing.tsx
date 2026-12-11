@@ -80,7 +80,7 @@ export function Pricing() {
               <Link
                 href={`${SIGNUP_URL}?plan=${plan.id}`}
                 className={buttonVariants({
-                  variant: plan.featured ? "primary" : "outline",
+                  variant: plan.featured ? "highlight" : "outline",
                   className: "w-full",
                 })}
               >

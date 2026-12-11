@@ -66,7 +66,7 @@ export default function AiWindowCleaningEstimatorPage() {
             {DESCRIPTION}
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+            <Link href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
               Start free
             </Link>
             <a href={ESTIMATOR_URL} className={buttonVariants({ variant: "outline" })}>
@@ -137,7 +137,7 @@ export default function AiWindowCleaningEstimatorPage() {
           <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Let your customers show you the job.
           </h2>
-          <Link href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+          <Link href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
             Start free
           </Link>
         </Container>

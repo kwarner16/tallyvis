@@ -20,7 +20,7 @@ export function Hero() {
             rules, not ours.
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <a href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+            <a href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
               Start free
             </a>
             <Link href="#from-photo-to-quote" className={buttonVariants({ variant: "outline" })}>

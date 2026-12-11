@@ -63,7 +63,7 @@ export function AdminShell({ children, adminEmail }: { children: ReactNode; admi
     <div className="flex min-h-screen flex-col bg-paper-alt lg:flex-row">
       <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-charcoal-line bg-charcoal-950 px-4 py-6 lg:flex">
         <Link href="/admin" className="flex items-center gap-2 px-2 text-base font-semibold text-paper">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-on-dark" />
           TallyVis Admin
         </Link>
         <nav aria-label="Admin" className="flex flex-col gap-1">
@@ -87,7 +87,7 @@ export function AdminShell({ children, adminEmail }: { children: ReactNode; admi
 
       <header className="flex items-center justify-between border-b border-charcoal-line bg-charcoal-950 px-4 py-3 lg:hidden">
         <Link href="/admin" className="flex items-center gap-2 text-base font-semibold text-paper">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-on-dark" />
           TallyVis Admin
         </Link>
         <button

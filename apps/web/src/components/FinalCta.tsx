@@ -13,7 +13,7 @@ export function FinalCta() {
           </h2>
           <p className="text-lg text-paper/70">Turn photos into estimates before the site visit.</p>
           <div className="flex flex-col gap-3 sm:flex-row">
-            <a href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+            <a href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
               Start free
             </a>
             <Link href="#from-photo-to-quote" className={buttonVariants({ variant: "outline-dark" })}>

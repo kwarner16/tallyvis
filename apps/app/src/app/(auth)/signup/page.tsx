@@ -125,7 +125,7 @@ function SignUpForm() {
         <button
           type="submit"
           disabled={pending}
-          className={buttonVariants({ variant: "primary", className: "w-full" })}
+          className={buttonVariants({ variant: "highlight", className: "w-full" })}
         >
           {pending ? "Creating your workspace…" : "Create account"}
         </button>

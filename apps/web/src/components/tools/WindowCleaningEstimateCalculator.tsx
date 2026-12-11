@@ -226,7 +226,7 @@ export function WindowCleaningEstimateCalculator() {
           <Link
             href={SIGNUP_URL}
             onClick={() => track("calculator_signup_click")}
-            className={buttonVariants({ variant: "primary", className: "w-full justify-center" })}
+            className={buttonVariants({ variant: "highlight", className: "w-full justify-center" })}
           >
             Start free
           </Link>

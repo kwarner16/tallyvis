@@ -5,27 +5,77 @@
  * (after `@import "tailwindcss";`). Keep this file app-agnostic — anything
  * specific to one app's own patterns (e.g. apps/web's scroll-reveal classes)
  * belongs in that app's own globals.css instead.
+ *
+ * V2 brand palette (TallyVis V2 Phase 1 — brand transformation, 2026-12).
+ * Replaces the original tan/beige/orange identity with: deep forest
+ * (#172B23, main brand color — headings/nav/dark surfaces), emerald green
+ * (#387B59, accent — icons/links/secondary actions/data viz), and electric
+ * lime (#C5FA49, highlight — reserved for exactly one top-of-funnel
+ * conversion action per context: "Start free," "Create account,"
+ * "Subscribe now"). Every value below was contrast-checked against its
+ * real call sites in this codebase (not just the base palette pairs) using
+ * the same WCAG relative-luminance formula `@tallyvis/config`'s
+ * `branding.ts` already uses for per-business brand colors — see that
+ * file for the algorithm. Two tokens are DERIVED, not literal brand-table
+ * hexes, and exist only because the literal value failed a real pairing:
+ * `--color-accent-on-dark` (plain `--color-accent` is only 2.95:1 against
+ * `--color-charcoal-900`, i.e. the deep-forest surface itself — too low
+ * for the decorative accent dots/bars that sit directly on it in
+ * AdminShell.tsx and UnderstandsPhysicalWork.tsx; this lightened variant
+ * clears 6:1) and `--color-highlight-hover` (the brief specifies the
+ * highlight color itself but not its hover state; this is a slightly
+ * deepened lime that still clears 9:1 against forest text). Semantic
+ * status colors (error/warning/success — red/amber/green-700/blue
+ * Tailwind utility classes used directly throughout the dashboard/admin)
+ * are intentionally untouched by this palette and are not design tokens
+ * here — see CLAUDE.md and the implementation report for why.
  */
 :root {
-  --color-ink: #1b1815;
-  --color-ink-soft: #5b564f;
-  --color-ink-faint: #8a8377;
+  --color-ink: #172b23;
+  --color-ink-soft: #52635b;
+  --color-ink-faint: #707e77;
 
-  --color-paper: #faf7f1;
-  --color-paper-alt: #f1eae0;
-  --color-line: #e6dfd2;
+  --color-paper: #f7f8f5;
+  --color-paper-alt: #edefec;
+  --color-line: #d5d9d6;
 
-  --color-charcoal-950: #14110e;
-  --color-charcoal-900: #201b16;
-  --color-charcoal-800: #2b241d;
-  --color-charcoal-line: #3a332a;
+  /*
+   * "Dark sections" / "premium visual surfaces" (brief section 3) are
+   * literally painted in the main brand color: --color-charcoal-900 IS
+   * deep forest. -950 is a darker near-black forest for the outermost
+   * dark-section background; -800 is a lighter elevated surface for
+   * cards/panels within a dark section; -line is a visible (not merely
+   * decorative-subtle, unlike --color-line above) border for structural
+   * boundaries on a dark surface — see AdminShell.tsx's sidebar.
+   */
+  --color-charcoal-950: #0f1c17;
+  --color-charcoal-900: #172b23;
+  --color-charcoal-800: #2e4039;
+  --color-charcoal-line: #6f7c77;
 
-  --color-accent: #e35c0f;
-  --color-accent-strong: #b8480a;
-  --color-accent-strong-hover: #8f3907;
-  --color-accent-soft: #fbeadb;
+  --color-accent: #387b59;
+  /** Derived, not a literal brand-table hex — see this file's top comment. Only for a decorative accent mark (a dot, a bar) drawn directly on a `--color-charcoal-*` dark surface, where plain `--color-accent` fails contrast. */
+  --color-accent-on-dark: #77b452;
+  --color-accent-strong: #31694d;
+  --color-accent-strong-hover: #2a5942;
+  --color-accent-soft: #ebf2ee;
   /** Text/icon color drawn on top of an accent-strong surface (e.g. a primary button). Defaults to the same paper color those surfaces have always used — only a business-branded subtree (see @tallyvis/config's deriveEstimatorTheme) overrides it, and only to whichever of white/near-black gives better contrast against that business's own accent color. */
   --color-accent-foreground: var(--color-paper);
+
+  /**
+   * The highlight color (brief section 2/3) — electric lime, reserved for
+   * exactly one top-of-funnel conversion action per visual context (see
+   * this file's top comment). Never used as a general "primary" button
+   * color — `buttonVariants`'s `primary` variant uses `--color-accent-strong`
+   * (emerald) for ordinary actions throughout the dashboard/admin;
+   * `highlight` is wired into a small, explicit set of signup/subscribe
+   * CTAs only (see the implementation report's file list).
+   */
+  --color-highlight: #c5fa49;
+  /** Derived — a slightly deepened lime for the highlight button's hover state; the brief specifies the base color but not a hover variant. */
+  --color-highlight-hover: #addd44;
+  /** Always dark forest text/icon color on a highlight surface — brief section 3: "Use dark forest text on electric lime backgrounds." White on lime fails contrast badly (1.22:1) and must never be used. */
+  --color-highlight-foreground: #172b23;
 }
 
 @theme inline {
@@ -43,10 +93,15 @@
   --color-charcoal-line: var(--color-charcoal-line);
 
   --color-accent: var(--color-accent);
+  --color-accent-on-dark: var(--color-accent-on-dark);
   --color-accent-strong: var(--color-accent-strong);
   --color-accent-strong-hover: var(--color-accent-strong-hover);
   --color-accent-soft: var(--color-accent-soft);
   --color-accent-foreground: var(--color-accent-foreground);
+
+  --color-highlight: var(--color-highlight);
+  --color-highlight-hover: var(--color-highlight-hover);
+  --color-highlight-foreground: var(--color-highlight-foreground);
 
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
@@ -56,6 +111,19 @@ body {
   background: var(--color-paper);
   color: var(--color-ink);
 }
+
+/*
+ * No `prefers-color-scheme: dark` override exists — dark mode is not
+ * implemented anywhere in this codebase today (confirmed: zero matches
+ * for `prefers-color-scheme`/`dark:`/`data-theme` repo-wide before this
+ * change). Every token above is a light-mode value only. A real dark
+ * theme is deliberately NOT added speculatively here: it would need
+ * dark-specific values for --color-paper/-paper-alt/-line/-ink* and a
+ * decision about how the --color-charcoal-* "dark section" tokens behave
+ * once the page itself is already dark, none of which can be visually
+ * verified without browser screenshot tooling toggling the media query —
+ * see the brand-transformation implementation report for this decision.
+ */
 
 @media (prefers-reduced-motion: reduce) {
   *,

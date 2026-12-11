@@ -223,7 +223,11 @@ function TourSpotlight({
     width: targetRect.width + 12,
     height: targetRect.height + 12,
     borderRadius: 12,
-    boxShadow: "0 0 0 9999px rgba(27, 24, 21, 0.45)",
+    // rgb(23, 43, 35) is --color-ink (#172B23, V2 brand palette) — kept as a
+    // literal rgba() rather than the CSS var because `boxShadow` needs an
+    // alpha channel baked in; must stay in sync with the `bg-ink/40` dimming
+    // used by the "center" placement case just above for the same purpose.
+    boxShadow: "0 0 0 9999px rgba(23, 43, 35, 0.45)",
     transition: reducedMotion ? "none" : "top 0.2s ease, left 0.2s ease, width 0.2s ease, height 0.2s ease",
   };
 

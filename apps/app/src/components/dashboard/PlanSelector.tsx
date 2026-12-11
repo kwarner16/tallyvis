@@ -126,7 +126,7 @@ export function PlanSelector({
           type="button"
           onClick={handleStartCheckout}
           disabled={starting || !billingIsConfigured}
-          className={buttonVariants({ variant: "primary" })}
+          className={buttonVariants({ variant: "highlight" })}
         >
           {starting ? "Starting checkout…" : trialEligible ? `Start ${trialDays}-day free trial` : "Subscribe now"}
         </button>

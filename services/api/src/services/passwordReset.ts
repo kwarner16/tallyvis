@@ -172,34 +172,46 @@ export async function requestPasswordReset(
  * value here (the raw token embedded in it) — it appears exactly once,
  * only as the CTA's `href` and the plain-text fallback link, never
  * anywhere else in the message.
+ *
+ * Colors below are the V2 brand palette's literal hex values (TallyVis V2
+ * Phase 1 — brand transformation, 2026-12), hardcoded rather than read
+ * from `@tallyvis/ui/theme.css`'s CSS custom properties: this string is
+ * sent as raw HTML to email clients, most of which strip or ignore CSS
+ * variables entirely — inline, literal hex is the only reliable choice
+ * for email. If the palette changes again, this file must be updated by
+ * hand to match `packages/ui/src/theme.css`. The CTA button uses plain
+ * emerald (`--color-accent-strong`), not the highlight/lime color — a
+ * password reset is not a top-of-funnel conversion action (see
+ * theme.css's top comment on where the highlight color is and isn't
+ * used).
  */
 function buildPasswordResetHtml(resetUrl: string): string {
   return `<!doctype html>
 <html>
-<body style="margin:0;padding:0;background-color:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f5f5f4;padding:32px 16px;">
+<body style="margin:0;padding:0;background-color:#F7F8F5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#F7F8F5;padding:32px 16px;">
     <tr><td align="center">
-      <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background-color:#ffffff;border-radius:16px;overflow:hidden;max-width:480px;width:100%;">
+      <table role="presentation" width="480" cellpadding="0" cellspacing="0" style="background-color:#FFFFFF;border-radius:16px;overflow:hidden;max-width:480px;width:100%;">
         <tr><td style="padding:32px 32px 0 32px;">
-          <p style="margin:0;font-size:18px;font-weight:700;color:#18181b;">Tallyvis</p>
+          <p style="margin:0;font-size:18px;font-weight:700;color:#172B23;">Tallyvis</p>
         </td></tr>
         <tr><td style="padding:24px 32px 0 32px;">
-          <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:#3f3f46;">
+          <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:#52635B;">
             We received a request to reset your Tallyvis password. Click the button below to choose a
             new one — this link expires in <strong>1 hour</strong> and can only be used <strong>once</strong>.
           </p>
         </td></tr>
         <tr><td style="padding:8px 32px 0 32px;" align="left">
-          <a href="${resetUrl}" style="display:inline-block;background-color:#2563eb;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px;">Reset your password</a>
+          <a href="${resetUrl}" style="display:inline-block;background-color:#387B59;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 24px;border-radius:8px;">Reset your password</a>
         </td></tr>
         <tr><td style="padding:20px 32px 0 32px;">
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#71717a;">
+          <p style="margin:0;font-size:13px;line-height:1.5;color:#52635B;">
             If the button doesn't work, copy and paste this link into your browser:<br/>
-            <a href="${resetUrl}" style="color:#2563eb;word-break:break-all;">${resetUrl}</a>
+            <a href="${resetUrl}" style="color:#387B59;word-break:break-all;">${resetUrl}</a>
           </p>
         </td></tr>
         <tr><td style="padding:24px 32px 32px 32px;">
-          <p style="margin:0;font-size:13px;line-height:1.5;color:#a1a1aa;">
+          <p style="margin:0;font-size:13px;line-height:1.5;color:#52635B;">
             Didn&rsquo;t request this? You can safely ignore this email — your password hasn&rsquo;t been
             changed, and no one can access your account without clicking this exact, one-time link.
           </p>

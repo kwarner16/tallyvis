@@ -258,7 +258,12 @@ export function SettingsPageClient({
           <div className="flex items-center gap-2">
             <input
               type="color"
-              value={/^#[0-9a-fA-F]{6}$/.test(business.brandColor ?? "") ? business.brandColor! : "#2563eb"}
+              /* V2 brand palette — the suggested starting swatch when this business hasn't set
+                 its own brand color yet is Tallyvis's own emerald accent, not an arbitrary blue.
+                 This is only ever a cosmetic default for the picker; never saved unless the
+                 business explicitly changes and submits it (see this field's own "optional" and
+                 "Restore Tallyvis default" affordances just below). */
+              value={/^#[0-9a-fA-F]{6}$/.test(business.brandColor ?? "") ? business.brandColor! : "#387B59"}
               onChange={(e) => setBusiness({ ...business, brandColor: e.target.value })}
               className="h-9 w-12 rounded border border-line bg-paper"
             />
@@ -266,7 +271,7 @@ export function SettingsPageClient({
               type="text"
               value={business.brandColor ?? ""}
               onChange={(e) => setBusiness({ ...business, brandColor: e.target.value })}
-              placeholder="#2563eb"
+              placeholder="#387B59"
               className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
             />
             {business.brandColor ? (

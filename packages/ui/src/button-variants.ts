@@ -1,6 +1,7 @@
 import { cn } from "./cn";
 
-export type ButtonVariant = "primary" | "secondary" | "outline" | "outline-dark" | "destructive";
+export type ButtonVariant =
+  "primary" | "highlight" | "secondary" | "outline" | "outline-dark" | "destructive";
 
 export interface ButtonVariantOptions {
   variant?: ButtonVariant;
@@ -14,6 +15,17 @@ const base =
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent-strong text-accent-foreground hover:bg-accent-strong-hover",
+  /**
+   * V2 brand palette (TallyVis V2 Phase 1) — the electric-lime highlight
+   * color, reserved for exactly one top-of-funnel conversion action per
+   * visual context: "Start free," "Create account," "Subscribe now" (see
+   * theme.css's top comment). Deliberately NOT the default "primary"
+   * treatment — wiring every ordinary button to this would violate the
+   * brief's "use extremely sparingly" rule and dilute the one thing that
+   * makes it effective. Only ~11 call sites in the whole codebase use
+   * this variant; see the implementation report's file list.
+   */
+  highlight: "bg-highlight text-highlight-foreground hover:bg-highlight-hover",
   secondary: "bg-ink text-paper hover:bg-charcoal-900",
   outline: "border border-line bg-transparent text-ink hover:border-ink",
   "outline-dark": "border border-charcoal-line bg-transparent text-paper hover:border-paper/60",

@@ -64,7 +64,7 @@ export default function WindowCleaningQuoteSoftwarePage() {
           </h1>
           <p className="text-lg leading-relaxed text-ink-soft">{DESCRIPTION}</p>
           <div className="flex flex-wrap gap-3">
-            <Link href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+            <Link href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
               Start free
             </Link>
             <Link href="/ai-window-cleaning-estimator" className={buttonVariants({ variant: "outline" })}>
@@ -132,7 +132,7 @@ export default function WindowCleaningQuoteSoftwarePage() {
           <h2 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             Quote requests, straight from your own website.
           </h2>
-          <Link href={SIGNUP_URL} className={buttonVariants({ variant: "primary" })}>
+          <Link href={SIGNUP_URL} className={buttonVariants({ variant: "highlight" })}>
             Start free
           </Link>
         </Container>
