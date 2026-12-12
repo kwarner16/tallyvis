@@ -596,3 +596,75 @@ decisions as given.
    now, while it's still an isolated, unpersisted, easily-renamed type. Not
    changed in this pass; tracked here so integration doesn't ship the
    awkward names by default.
+
+## L. Integration requirements checklist (binding for the future integration phase)
+
+Consolidated by explicit owner directive after the adversarial review, so
+the integration phase has one authoritative list rather than scattered
+mentions across this doc and the pricing specification. **None of these
+are done yet** — this phase remains isolated, pure, and database-free;
+nothing here is to be started before Phase 5A completes and the owner
+gives explicit integration approval.
+
+1. **Monetary rounding, consistently across both industries, with
+   regression tests.** The adversarial review fixed pressure washing's own
+   rounding gaps (the unrounded travel-fee line item) but left `money.ts`'s
+   shared `roundMoney` — and its classic JS `x.xx5` float-rounding edge
+   case — untouched and unverified as "consistent" across window cleaning
+   and pressure washing. Integration must examine whether both verticals'
+   line items round identically under the same inputs and add regression
+   tests for any gap found, not just assume parity because both call the
+   same `roundMoney`.
+2. **Reasonable service-area, add-on, quantity, and request-size limits.**
+   Flagged as a disclosed limitation in the adversarial review: neither
+   `characteristics.serviceAreas.length` nor `selectedAddOnIds.length` nor
+   any per-request payload size is bounded anywhere today (the pure engine
+   mirrors window cleaning's own lack of array-size limits, which was
+   never a problem there because window cleaning has no arrays in its
+   characteristics at all). Integration must pick and enforce real limits
+   — at minimum where a request actually crosses a trust boundary
+   (`services/api`), and arguably in `validatePressureWashingCharacteristics`
+   /`validatePressureWashingRules` too.
+3. **Default to the size-category-first customer experience** when a
+   service type has both sizing workflows configured, with an explicit
+   switch to measured entry available. Owner decision from the prior
+   review response (§K item 3) — an estimator-UI requirement; nothing in
+   the pure pricing engine needs to change for this, since it already
+   treats both sizing methods as equally-weighted inputs.
+4. **Require customer confirmation of uncertain, price-material AI
+   observations** before an estimate is finalized — not a silent
+   conservative default (§K item 2). This governs the future
+   `services/ai` reconciliation layer for pressure washing specifically;
+   it is a real divergence from window cleaning's own
+   `reconcileObservation()` precedent (which does default-and-note today),
+   not an extension of it, and must be implemented as such rather than
+   copied from that precedent.
+5. **Correct the surface-material naming inconsistency**
+   (`wood-decking`/`composite-decking`/`vinyl-siding` reused for fences) —
+   before `PressureWashingSurfaceMaterial` is persisted anywhere (database
+   column, stored `PricingConfiguration.rules`, AI tool-use schema). This
+   is the one item that touches the already-isolated type definitions
+   themselves; do it first, before anything persists the current names.
+6. **Establish a centralized industry registry** that supports future
+   industries without duplicating core platform functionality — §B.3's
+   `packages/config` `INDUSTRIES: Record<Vertical, IndustryDefinition>`
+   design, replacing `apps/app`'s client-only `industry-config.ts`. Must
+   cover what §B.6's "long-term objective" already enumerates (identifier,
+   service categories, characteristics schema, pricing configuration
+   schema, pricing engine, validation, AI observation schema, AI prompt,
+   observation reconciliation, customer questions, manual estimating
+   workflow, estimator copy, default configuration) while leaving
+   authentication, subscriptions, AI provider access, usage accounting,
+   customer management, quotes, onboarding, publishing, and billing as
+   shared infrastructure the registry does not reimplement per-industry.
+7. **Preserve existing window-cleaning behavior.** The standing constraint
+   across every phase of this work so far (verified at every step via
+   `git diff` against the Phase 4 base showing zero changes outside
+   pressure-washing-specific files, and the full existing window-cleaning
+   test suite passing unchanged) — must remain true through and after
+   integration, when pressure washing's types finally do join the
+   `JobCharacteristics`/`PricingRules` unions and every switch that depends
+   on them. The exhaustiveness-check nature of those switches means this
+   is substantially self-enforcing at compile time, but the full
+   window-cleaning test suite passing unchanged remains the actual
+   verification, not just a successful build.
