@@ -148,4 +148,22 @@ describe("validatePressureWashingRules", () => {
     const result = validatePressureWashingRules(rules);
     expect(result.valid).toBe(false);
   });
+
+  // Adversarial review finding: a stray rate entry whose serviceType isn't
+  // one of the approved six previously passed validation silently.
+  it("rejects a service rate for an unrecognized service type", () => {
+    const rules = validRules();
+    rules.serviceRates.push({
+      serviceType: "roof" as never,
+      pricePerSquareFoot: 1,
+      sizeCategories: [],
+      minimumCharge: 0,
+      defaultWashMethod: "pressure",
+      softWashSurcharge: 0,
+    });
+
+    const result = validatePressureWashingRules(rules);
+    expect(result.valid).toBe(false);
+    expect(result.errors.some((e) => e.includes('Unrecognized service type "roof"'))).toBe(true);
+  });
 });

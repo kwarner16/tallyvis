@@ -1,12 +1,11 @@
-import type {
-  AccessibilityLevel,
-  ConditionLevel,
-  PressureWashingCharacteristics,
-  PressureWashingServiceType,
-  PressureWashingSurfaceMaterial,
-  PricingValidationResult,
-  WashMethod,
-} from "@tallyvis/types";
+import type { PressureWashingCharacteristics, PricingValidationResult } from "@tallyvis/types";
+import {
+  PRESSURE_WASHING_ACCESSIBILITY_LEVELS as ACCESSIBILITY_LEVELS,
+  PRESSURE_WASHING_CONDITION_LEVELS as CONDITION_LEVELS,
+  PRESSURE_WASHING_SERVICE_TYPES as SERVICE_TYPES,
+  PRESSURE_WASHING_SURFACE_MATERIALS as SURFACE_MATERIALS,
+  PRESSURE_WASHING_WASH_METHODS as WASH_METHODS,
+} from "./pressureWashingConstants";
 
 /**
  * Standalone counterpart to `validateCharacteristics` (window cleaning) for
@@ -26,34 +25,6 @@ import type {
 const STORIES_RANGE = { min: 1, max: 6 };
 const SQUARE_FOOTAGE_RANGE = { min: 0, max: 20_000 };
 const LABOR_HOURS_RANGE = { min: 0, max: 200 };
-
-const SERVICE_TYPES: readonly PressureWashingServiceType[] = [
-  "driveway",
-  "sidewalk",
-  "patio",
-  "pool-deck",
-  "house-exterior",
-  "fence",
-];
-const SURFACE_MATERIALS: readonly PressureWashingSurfaceMaterial[] = [
-  "concrete",
-  "pavers",
-  "natural-stone",
-  "brick",
-  "asphalt",
-  "wood-decking",
-  "composite-decking",
-  "vinyl-siding",
-  "fiber-cement-siding",
-  "stucco",
-  "brick-siding",
-  "chain-link",
-  "metal",
-  "other",
-];
-const WASH_METHODS: readonly WashMethod[] = ["pressure", "soft"];
-const ACCESSIBILITY_LEVELS: readonly AccessibilityLevel[] = ["easy", "moderate", "difficult"];
-const CONDITION_LEVELS: readonly ConditionLevel[] = ["good", "fair", "poor"];
 const SIZING_METHODS = ["measured", "size-category"] as const;
 const MEASUREMENT_SOURCES = ["customer-entered"] as const;
 const CATEGORY_SOURCES = ["customer-selected", "customer-confirmed-ai-suggestion"] as const;

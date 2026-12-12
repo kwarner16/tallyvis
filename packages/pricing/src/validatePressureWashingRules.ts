@@ -1,9 +1,11 @@
-import type {
-  PressureWashingPricingRules,
-  PressureWashingServiceType,
-  PressureWashingSurfaceMaterial,
-  PricingValidationResult,
-} from "@tallyvis/types";
+import type { PressureWashingPricingRules, PricingValidationResult } from "@tallyvis/types";
+import {
+  PRESSURE_WASHING_ACCESSIBILITY_LEVELS as ACCESSIBILITY_LEVELS,
+  PRESSURE_WASHING_CONDITION_LEVELS as CONDITION_LEVELS,
+  PRESSURE_WASHING_SERVICE_TYPES as SERVICE_TYPES,
+  PRESSURE_WASHING_SURFACE_MATERIALS as SURFACE_MATERIALS,
+  PRESSURE_WASHING_WASH_METHODS as WASH_METHODS,
+} from "./pressureWashingConstants";
 
 /**
  * Standalone counterpart to `validatePricingRules` (window cleaning) for the
@@ -12,46 +14,6 @@ import type {
  * "Pressure washing (proposed)" section for why this whole vertical is
  * isolated pending Phase 5A.
  */
-
-const SERVICE_TYPES: readonly PressureWashingServiceType[] = [
-  "driveway",
-  "sidewalk",
-  "patio",
-  "pool-deck",
-  "house-exterior",
-  "fence",
-];
-
-const SURFACE_MATERIALS: readonly PressureWashingSurfaceMaterial[] = [
-  "concrete",
-  "pavers",
-  "natural-stone",
-  "brick",
-  "asphalt",
-  "wood-decking",
-  "composite-decking",
-  "vinyl-siding",
-  "fiber-cement-siding",
-  "stucco",
-  "brick-siding",
-  "chain-link",
-  "metal",
-  "other",
-];
-
-const CONDITION_LEVELS: readonly (keyof PressureWashingPricingRules["conditionMultipliers"])[] = [
-  "good",
-  "fair",
-  "poor",
-];
-
-const ACCESSIBILITY_LEVELS: readonly (keyof PressureWashingPricingRules["difficultyMultipliers"])[] = [
-  "easy",
-  "moderate",
-  "difficult",
-];
-
-const WASH_METHODS = ["pressure", "soft"] as const;
 
 function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -67,6 +29,18 @@ export function validatePressureWashingRules(rules: PressureWashingPricingRules)
   if (!Array.isArray(rules.serviceRates)) {
     errors.push("Service rates are missing.");
   } else {
+    // Adversarial-review finding: a stray/corrupted rate entry whose
+    // serviceType isn't one of the approved types (e.g. a leftover "roof"
+    // entry) previously passed validation silently — it would simply never
+    // be selected by any well-typed caller, but that's exactly the kind of
+    // "invalid configuration" this validator exists to catch before it's
+    // saved, not just before it's priced.
+    for (const rate of rules.serviceRates) {
+      if (!(SERVICE_TYPES as readonly string[]).includes(rate.serviceType)) {
+        errors.push(`Unrecognized service type "${rate.serviceType}" in service rates.`);
+      }
+    }
+
     for (const serviceType of SERVICE_TYPES) {
       const matches = rules.serviceRates.filter((r) => r.serviceType === serviceType);
       if (matches.length === 0) {

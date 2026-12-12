@@ -353,6 +353,148 @@ describe("calculatePressureWashingEstimate", () => {
     });
   });
 
+  // Adversarial review (post-approval, pre-integration audit): each test
+  // below reproduces a defect confirmed against the pre-fix code before
+  // `assertSaneInputs` was hardened — see the review report for details.
+  describe("adversarial review regressions", () => {
+    it("throws instead of silently producing a NaN total when pricePerSquareFoot is NaN", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        serviceRates: baseRules.serviceRates.map((r) =>
+          r.serviceType === "driveway" ? { ...r, pricePerSquareFoot: Number.NaN } : r,
+        ),
+      };
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([driveway()]), corruptRules)).toThrow(
+        /pricePerSquareFoot/,
+      );
+    });
+
+    it("throws instead of silently producing an Infinity total when pricePerSquareFoot is Infinity", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        serviceRates: baseRules.serviceRates.map((r) =>
+          r.serviceType === "driveway" ? { ...r, pricePerSquareFoot: Number.POSITIVE_INFINITY } : r,
+        ),
+      };
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([driveway()]), corruptRules)).toThrow(
+        /pricePerSquareFoot/,
+      );
+    });
+
+    it("rejects a negative minimumCharge instead of silently ignoring it", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        serviceRates: baseRules.serviceRates.map((r) =>
+          r.serviceType === "driveway" ? { ...r, minimumCharge: -500 } : r,
+        ),
+      };
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([driveway()]), corruptRules)).toThrow(
+        /minimumCharge/,
+      );
+    });
+
+    it("rejects a negative softWashSurcharge", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        serviceRates: baseRules.serviceRates.map((r) =>
+          r.serviceType === "house-exterior" ? { ...r, softWashSurcharge: -50 } : r,
+        ),
+      };
+      expect(() =>
+        calculatePressureWashingEstimate(
+          characteristicsFor([driveway({ serviceType: "house-exterior", washMethod: "soft", sizing: measured(1000) })]),
+          corruptRules,
+        ),
+      ).toThrow(/softWashSurcharge/);
+    });
+
+    it("rejects a negative size category price", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        serviceRates: baseRules.serviceRates.map((r) =>
+          r.serviceType === "driveway"
+            ? { ...r, sizeCategories: r.sizeCategories.map((c) => (c.id === "small" ? { ...c, price: -1 } : c)) }
+            : r,
+        ),
+      };
+      expect(() =>
+        calculatePressureWashingEstimate(characteristicsFor([driveway({ sizing: sizeCategory("small") })]), corruptRules),
+      ).toThrow(/price/);
+    });
+
+    it("rejects a zero or negative surface material multiplier", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        surfaceMaterialMultipliers: { ...baseRules.surfaceMaterialMultipliers, concrete: 0 },
+      };
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([driveway()]), corruptRules)).toThrow(
+        /surface material multiplier/i,
+      );
+    });
+
+    it("rejects a negative add-on price", () => {
+      const corruptRules: PressureWashingPricingRules = {
+        ...baseRules,
+        addOns: baseRules.addOns.map((a) => (a.id === "rust-treatment" ? { ...a, price: -40 } : a)),
+      };
+      expect(() =>
+        calculatePressureWashingEstimate(
+          characteristicsFor([driveway({ selectedAddOnIds: ["rust-treatment"] })]),
+          corruptRules,
+        ),
+      ).toThrow(/add-on/i);
+    });
+
+    it("throws a clear, named error — not a raw TypeError — when a service area's sizing is missing", () => {
+      const malformed = driveway();
+      // @ts-expect-error — deliberately malformed to simulate corrupt/untyped input
+      malformed.sizing = undefined;
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([malformed]), baseRules)).toThrow(
+        /sizing is missing or malformed/,
+      );
+    });
+
+    it("throws a clear error naming the bad value when sizing.method is unrecognized, rather than silently falling through", () => {
+      const malformed = driveway();
+      // @ts-expect-error — deliberately malformed to simulate corrupt/untyped input
+      malformed.sizing = { method: "ai-measured-unconfirmed" };
+      expect(() => calculatePressureWashingEstimate(characteristicsFor([malformed]), baseRules)).toThrow(
+        /sizing\.method must be "measured" or "size-category"/,
+      );
+    });
+
+    it("rounds the travel fee line item like every other line item", () => {
+      const rules: PressureWashingPricingRules = { ...baseRules, travelFee: 24.999999997, minimumJobPrice: 0 };
+      const estimate = calculatePressureWashingEstimate(characteristicsFor([driveway({ sizing: measured(5000) })]), rules);
+      const travelLine = estimate.lineItems.find((item) => item.label.includes("Travel"));
+      expect(travelLine?.amount).toBe(25);
+    });
+
+    it("charges the same add-on applied to two different areas twice, not once (not an unintended-double-charge false positive)", () => {
+      const estimate = calculatePressureWashingEstimate(
+        characteristicsFor([
+          driveway({ sizing: measured(1000), selectedAddOnIds: ["rust-treatment"] }),
+          driveway({ id: "area-2", serviceType: "patio", sizing: measured(1000), selectedAddOnIds: ["rust-treatment"] }),
+        ]),
+        baseRules,
+      );
+      expect(estimate.lineItems.filter((item) => item.label.startsWith("Rust stain treatment"))).toHaveLength(2);
+    });
+
+    it("prices two distinct service areas with identical characteristics as two separate charges (duplicate content is not deduplicated the way duplicate add-on ids are)", () => {
+      const single = calculatePressureWashingEstimate(characteristicsFor([driveway({ sizing: measured(1000) })]), baseRules);
+      const two = calculatePressureWashingEstimate(
+        characteristicsFor([driveway({ sizing: measured(1000) }), driveway({ id: "area-2", sizing: measured(1000) })]),
+        baseRules,
+      );
+      // Two genuinely separate driveways of the same size must cost roughly
+      // double, not be collapsed into one charge — unlike add-on ids, two
+      // service areas can legitimately represent two different real-world
+      // surfaces even with identical characteristics.
+      expect(two.total).toBeGreaterThan(single.total);
+    });
+  });
+
   describe("rounding and monetary precision", () => {
     it("never produces a total with sub-cent precision, even with fractional multipliers", () => {
       const fractionalRules: PressureWashingPricingRules = {

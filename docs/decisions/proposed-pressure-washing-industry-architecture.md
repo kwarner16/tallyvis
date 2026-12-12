@@ -563,32 +563,36 @@ and the AI size-signal question (coarse category with a required "unknown"
 state, as proposed). See this document's Revision 2 header for the exact
 decisions as given.
 
-**Still open, carried forward from Revision 1 / newly surfaced in this
-revision:**
+**Resolved by the owner (post-review, ahead of integration):**
 
-1. **`packages/config` registry scope** (§B.3) — whether to build the
-   cross-cutting registry now (more upfront work, pays off if a third
-   vertical is likely soon) or defer it and wire pressure washing directly
-   alongside window cleaning the same ad hoc way window cleaning itself was
-   built (less upfront work, more rework if a third vertical arrives soon
-   after).
-2. **Uncertain, materially-price-affecting AI findings** (§D's last bullet)
-   — when a future reconciliation step inherits an uncertain `condition` or
-   `approximateSizeCategory` that would change the price significantly,
-   should it (a) default conservatively with a prominent review note
-   (window cleaning's existing pattern), or (b) refuse to auto-price at all
-   and force a manual-review/business-confirmation step before any
-   quote number is shown to the customer? This is a real product decision
-   about customer experience vs. pricing-accuracy risk, not something to
-   infer from the window-cleaning precedent.
-3. **Size-category vs. measured pricing default** — when a business
-   configures both for a service type, should the estimator default to
-   offering the category picker (lower friction) or the measurement field
-   (more precise) first? A real UX decision once §E is actually built.
-4. **Surface-material naming debt** — `wood-decking`/`composite-decking`/
-   `vinyl-siding` read oddly when reused for a fence made of the same
-   material (a wood fence isn't "decking"). Added `chain-link`/`metal`
-   rather than renaming the existing values, to avoid churn in an
-   already-tested enum — flagged here as a decision made without owner
-   guidance (see the pricing specification doc's "decisions made without
-   guidance" section) in case a rename is preferred before this integrates.
+1. **`packages/config` registry scope** — defer. The shared industry
+   registry is not built now; it waits for Phase 5A to stabilize, same as
+   every other integration item in §H's "Future work" list.
+2. **Uncertain, materially-price-affecting AI findings** — must require
+   customer confirmation or manual review before an estimate is finalized.
+   This resolves the "default-with-note vs. hard block" question in favor
+   of the latter: a future reconciliation step may NOT silently default an
+   uncertain `condition`/`approximateSizeCategory` the way
+   `reconcileObservation()` defaults an uncertain window-cleaning field
+   today — it must block finalization until a human confirms, not just
+   flag a note for later review. This is a real divergence from the
+   window-cleaning precedent, not an extension of it, and should be called
+   out as such whenever `services/ai`'s future
+   `RawPressureWashingObservation`/reconciliation layer is actually built
+   (still out of scope for this phase — `packages/pricing` never sees
+   unconfirmed AI data in the first place, so there is nothing to change
+   here; this decision governs the future AI-side reconciliation step).
+3. **Size-category vs. measured pricing default** — when both are
+   configured, default to the simpler size-category workflow, with the
+   customer able to switch to entering an exact measurement. Lower-friction
+   path first; precision available on request. Applies to the future
+   estimator UI (§E) — nothing to change in the pure pricing engine, which
+   already treats both as first-class, equally-weighted inputs.
+4. **Surface-material naming debt** — confirmed as a real inconsistency
+   (`wood-decking` describing a fence board reads oddly). Owner decision:
+   correct it **during integration**, before `PressureWashingSurfaceMaterial`
+   becomes a persisted public schema contract (a database column, a stored
+   `PricingConfiguration.rules` JSON blob, an AI tool-use schema) — not
+   now, while it's still an isolated, unpersisted, easily-renamed type. Not
+   changed in this pass; tracked here so integration doesn't ship the
+   awkward names by default.

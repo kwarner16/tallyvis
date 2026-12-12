@@ -52,6 +52,14 @@ const SERVICE_TYPE_LABELS: Record<PressureWashingServiceArea["serviceType"], str
  * ============================================================================
  */
 
+function isFiniteNonNegative(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isFinitePositive(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
 /**
  * Same role as `windowCleaning.ts`'s `assertSanePricingInputs` — a last line
  * of defense so a malformed value (bad default, upstream bug, an
@@ -60,6 +68,23 @@ const SERVICE_TYPE_LABELS: Record<PressureWashingServiceArea["serviceType"], str
  * replacement for `validatePressureWashingCharacteristics`/
  * `validatePressureWashingRules`, which exist to give a business/customer a
  * helpful, itemized message before this function is ever called.
+ *
+ * Adversarial-review finding (see the pressure-washing review): the
+ * original version of this function only checked the handful of top-level
+ * scalar fields it happened to reference directly (`stories`,
+ * `estimatedLaborHours`, a measured area's `squareFootage`,
+ * `minimumJobPrice`, `travelFee`) and never checked any `rules.serviceRates`/
+ * `addOns`/multiplier value at all — unlike `windowCleaning.ts`'s equivalent,
+ * which sweeps literally every numeric rule field up front. A malformed
+ * rate (e.g. `pricePerSquareFoot: NaN`, a negative `minimumCharge`) reached
+ * the arithmetic below unchecked and silently produced a `NaN` or
+ * incorrect total instead of throwing. This version performs the same kind
+ * of full, unconditional sweep over `rules` that `windowCleaning.ts` does,
+ * plus validates that every area's `sizing` is one of the two well-formed
+ * shapes before any area-level logic runs (previously, a missing `sizing`
+ * crashed with an unhelpful native `TypeError` instead of a clear `Error`,
+ * and an unrecognized `sizing.method` silently fell through to the
+ * size-category branch instead of being rejected explicitly).
  */
 function assertSaneInputs(
   characteristics: PressureWashingCharacteristics,
@@ -78,20 +103,69 @@ function assertSaneInputs(
   }
 
   for (const area of characteristics.serviceAreas) {
-    if (area.sizing.method === "measured") {
-      if (!Number.isFinite(area.sizing.squareFootage) || area.sizing.squareFootage < 0) {
+    const sizing = area.sizing as unknown;
+    if (!sizing || typeof sizing !== "object" || !("method" in sizing)) {
+      throw new Error(`Invalid service area "${area.id}": sizing is missing or malformed.`);
+    }
+    const sizingRecord = sizing as Record<string, unknown>;
+    const method = sizingRecord.method;
+    if (method === "measured") {
+      const squareFootage = sizingRecord.squareFootage;
+      if (!isFiniteNonNegative(squareFootage)) {
         throw new Error(
-          `Invalid service area "${area.id}": squareFootage must be a non-negative number, got ${area.sizing.squareFootage}`,
+          `Invalid service area "${area.id}": squareFootage must be a non-negative number, got ${squareFootage}`,
         );
+      }
+    } else if (method !== "size-category") {
+      throw new Error(`Invalid service area "${area.id}": sizing.method must be "measured" or "size-category", got ${JSON.stringify(method)}`);
+    }
+  }
+
+  if (!isFiniteNonNegative(rules.minimumJobPrice)) {
+    throw new Error(`Invalid pricing rule "minimumJobPrice": expected a non-negative number, got ${rules.minimumJobPrice}`);
+  }
+  if (!isFiniteNonNegative(rules.travelFee)) {
+    throw new Error(`Invalid pricing rule "travelFee": expected a non-negative number, got ${rules.travelFee}`);
+  }
+
+  for (const rate of rules.serviceRates) {
+    const label = `service rate "${rate.serviceType}"`;
+    if (rate.pricePerSquareFoot !== undefined && !isFiniteNonNegative(rate.pricePerSquareFoot)) {
+      throw new Error(`Invalid ${label}: pricePerSquareFoot must be a non-negative number when configured, got ${rate.pricePerSquareFoot}`);
+    }
+    if (!isFiniteNonNegative(rate.minimumCharge)) {
+      throw new Error(`Invalid ${label}: minimumCharge must be a non-negative number, got ${rate.minimumCharge}`);
+    }
+    if (!isFiniteNonNegative(rate.softWashSurcharge)) {
+      throw new Error(`Invalid ${label}: softWashSurcharge must be a non-negative number, got ${rate.softWashSurcharge}`);
+    }
+    for (const category of rate.sizeCategories ?? []) {
+      if (!isFiniteNonNegative(category.price)) {
+        throw new Error(`Invalid size category "${category.id}" for ${label}: price must be a non-negative number, got ${category.price}`);
       }
     }
   }
 
-  if (!Number.isFinite(rules.minimumJobPrice) || rules.minimumJobPrice < 0) {
-    throw new Error(`Invalid pricing rule "minimumJobPrice": expected a non-negative number, got ${rules.minimumJobPrice}`);
+  for (const [material, value] of Object.entries(rules.surfaceMaterialMultipliers ?? {})) {
+    if (!isFinitePositive(value)) {
+      throw new Error(`Invalid surface material multiplier for "${material}": expected a positive number, got ${value}`);
+    }
   }
-  if (!Number.isFinite(rules.travelFee) || rules.travelFee < 0) {
-    throw new Error(`Invalid pricing rule "travelFee": expected a non-negative number, got ${rules.travelFee}`);
+  for (const [level, value] of Object.entries(rules.conditionMultipliers ?? {})) {
+    if (!isFinitePositive(value)) {
+      throw new Error(`Invalid condition multiplier for "${level}": expected a positive number, got ${value}`);
+    }
+  }
+  for (const [level, value] of Object.entries(rules.difficultyMultipliers ?? {})) {
+    if (!isFinitePositive(value)) {
+      throw new Error(`Invalid difficulty multiplier for "${level}": expected a positive number, got ${value}`);
+    }
+  }
+
+  for (const addOn of rules.addOns ?? []) {
+    if (!isFiniteNonNegative(addOn.price)) {
+      throw new Error(`Invalid add-on "${addOn.id}": price must be a non-negative number, got ${addOn.price}`);
+    }
   }
 }
 
@@ -210,7 +284,12 @@ export function calculatePressureWashingEstimate(
   }
 
   if (rules.travelFee > 0) {
-    lineItems.push({ label: "Travel / equipment fee", amount: rules.travelFee });
+    // Adversarial-review finding: this was previously pushed unrounded
+    // (`amount: rules.travelFee`), the one line item in this function not
+    // run through `round2` — a deviation from this file's own documented
+    // "every line item is rounded" discipline, harmless only as long as
+    // `travelFee` already happens to be a clean 2-decimal value.
+    lineItems.push({ label: "Travel / equipment fee", amount: round2(rules.travelFee) });
   }
 
   const subtotal = round2(areasSubtotal + rules.travelFee);

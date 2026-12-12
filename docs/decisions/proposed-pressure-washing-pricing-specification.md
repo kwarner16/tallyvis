@@ -238,34 +238,83 @@ minimum → **$150.00** total, with both a "minimum charge" effect (baked
 into the $60 line item) and an explicit "Minimum job price adjustment"
 line item visible.
 
-## 4. Exact unit test results
+## 4. Adversarial review (post-approval, pre-integration audit)
 
-Full output of `pnpm --filter @tallyvis/pricing test` after the Revision 2
-changes (captured verbatim):
+An independent adversarial pass against commits `8613f5f`/`31ba777`
+(detailed findings/severity in the standalone review report) found and
+fixed six genuine defects, all confirmed by a failing reproduction *before*
+the fix and a passing regression test *after*:
+
+1. **(High)** `assertSaneInputs` never validated any `rules.serviceRates`/
+   `addOns`/multiplier numeric field — a `NaN` or `Infinity`
+   `pricePerSquareFoot` silently produced a `NaN`/`Infinity` total instead
+   of throwing. Fixed: `assertSaneInputs` now sweeps every numeric field in
+   `rules` unconditionally, mirroring `windowCleaning.ts`'s own
+   `assertSanePricingInputs`.
+2. **(Medium)** A negative `minimumCharge`, `softWashSurcharge`, add-on
+   `price`, or size-category `price` was never rejected — mostly harmless
+   by accident (`Math.max` floors toward the non-negative side in the
+   common case) but a real "fails loudly" guarantee violation. Fixed by
+   the same sweep.
+3. **(Medium)** A missing/`undefined` `sizing` object crashed with a raw,
+   unhelpful `TypeError` instead of a clear `Error`; an unrecognized
+   `sizing.method` silently fell through to the size-category branch
+   instead of being rejected explicitly. Fixed: `assertSaneInputs` now
+   validates every area's `sizing` shape up front.
+4. **(Medium)** `validatePressureWashingRules` silently accepted a
+   `serviceRates` entry for an unrecognized `serviceType` (e.g. a stray
+   `"roof"` entry) as valid. Fixed: now explicitly rejected.
+5. **(Low)** The "Travel / equipment fee" line item was pushed unrounded,
+   the one line item in this file not run through `roundMoney` — a
+   deviation from this doc's own "every line item is rounded" rule. Fixed.
+6. **(Low, maintainability)** `SERVICE_TYPES`/`SURFACE_MATERIALS`/etc. were
+   duplicated verbatim across both validator files. Extracted to a shared
+   `pressureWashingConstants.ts`.
+
+Also explicitly verified as **correct, not defects**, with a locking
+regression test added for each: duplicate add-on *ids* within one area are
+deduplicated (no double charge), but the *same* add-on id applied to two
+*different* areas is correctly charged twice (two separate real-world
+applications); and two service areas with identical characteristics are
+priced as two separate charges, not deduplicated by content (unlike
+add-ons, two areas can legitimately represent two distinct physical
+surfaces). See the standalone review report for the full adversarial
+methodology (confirmed-first, then fixed, for every finding).
+
+## 5. Exact unit test results
+
+Full output of `pnpm --filter @tallyvis/pricing test` after the adversarial
+review's fixes (captured verbatim):
 
 ```
- ✓ src/__tests__/validatePressureWashingRules.test.ts (13 tests) 6ms
+ ✓ src/__tests__/validatePricingRules.test.ts (10 tests) 6ms
  ✓ src/__tests__/money.test.ts (5 tests) 3ms
  ✓ src/__tests__/windowCleaning.test.ts (6 tests) 4ms
- ✓ src/__tests__/validatePressureWashingCharacteristics.test.ts (13 tests) 6ms
- ✓ src/__tests__/validatePricingRules.test.ts (10 tests) 6ms
+ ✓ src/__tests__/validatePressureWashingRules.test.ts (14 tests) 7ms
+ ✓ src/__tests__/validateCharacteristics.test.ts (11 tests) 36ms
  ✓ src/__tests__/validatePricingConfiguration.test.ts (11 tests) 7ms
- ✓ src/__tests__/pressureWashing.test.ts (33 tests) 15ms
- ✓ src/__tests__/validateCharacteristics.test.ts (11 tests) 26ms
- ✓ src/__tests__/calculateEstimate.test.ts (5 tests) 6ms
+ ✓ src/__tests__/validatePressureWashingCharacteristics.test.ts (13 tests) 6ms
+ ✓ src/__tests__/calculateEstimate.test.ts (5 tests) 5ms
+ ✓ src/__tests__/pressureWashing.test.ts (45 tests) 20ms
 
  Test Files  9 passed (9)
-      Tests  107 passed (107)
+      Tests  120 passed (120)
 ```
 
-59 of the 107 are pressure-washing-specific (33 + 13 + 13); the remaining
-48 are the pre-existing window-cleaning/shared-infrastructure tests
+72 of the 120 are pressure-washing-specific (45 + 14 + 13, including 12 new
+adversarial-regression tests: 10 in `pressureWashing.test.ts`, 1 in
+`validatePressureWashingRules.test.ts`); the remaining 48 are the
+pre-existing window-cleaning/shared-infrastructure tests
 (`windowCleaning.test.ts`, `calculateEstimate.test.ts`,
 `validateCharacteristics.test.ts`, `validatePricingRules.test.ts`,
 `validatePricingConfiguration.test.ts`, `money.test.ts`), run unchanged to
 confirm zero regression. `@tallyvis/ai` (115 tests) and `@tallyvis/config`
-were also re-run and are unaffected (not shown here — see the parent
-architecture doc's commit history for when they were last verified).
+were also re-run after the fixes and remain unaffected. `git diff` against
+the Phase-4 base commit confirms zero changes to any file outside the
+pressure-washing-specific files (`windowCleaning.ts`, `calculateEstimate.ts`,
+`validateCharacteristics.ts`, `validatePricingRules.ts`,
+`validatePricingConfiguration.ts`, `money.ts`, `reconcile.ts`, and all of
+`services/ai`, `services/api`, `apps/app`, `apps/web`, `packages/config`).
 
 The pressure-washing test suite covers, per the owner's explicit list:
 approved service categories (driveway/sidewalk/patio/pool-deck/
@@ -274,13 +323,15 @@ house-exterior/fence) × measured and size-category sizing; multipliers
 soft-wash vs. pressure cleaning-method pricing; multi-service estimates
 (including mixed sizing methods within one job); per-service and job-wide
 minimums; add-on validation (unknown, disabled, inapplicable) and
-duplicate-add-on deduplication; invalid configurations (missing rate, no
-service areas, negative square footage); an unknown/unconfirmed AI
-classification rejected by the characteristics validator; rounding
-precision under fractional multipliers; and determinism (identical input →
-identical output, no mutation of either argument).
+duplicate-add-on deduplication (including the cross-area case); invalid
+configurations (missing rate, no service areas, negative/NaN/infinite
+numeric fields anywhere in the rules, malformed/unrecognized sizing); an
+unknown/unconfirmed AI classification rejected by the characteristics
+validator; rounding precision under fractional multipliers and a
+non-2-decimal travel fee; and determinism (identical input → identical
+output, no mutation of either argument).
 
-## 5. Customer and business configuration workflows (documentation only — no UI built)
+## 6. Customer and business configuration workflows (documentation only — no UI built)
 
 **Customer workflow** (see architecture doc §E for full detail): select
 services → photograph each → AI suggests material/condition/concerns/
@@ -298,7 +349,7 @@ generic add-on catalog (label, price, enabled, applicable service types),
 optionally starting from the non-priced starter suggestions; set a
 job-wide minimum price and travel fee.
 
-## 6. Remaining integration requirements
+## 7. Remaining integration requirements
 
 Unchanged from the parent architecture doc's §H "Future work" list — wiring
 the new types into the `JobCharacteristics`/`PricingRules` unions and every
@@ -307,14 +358,15 @@ switch that depends on them, the `packages/config` registry, the
 industry selection, and the `apps/app` UI. None of it is started; all of it
 is gated on Phase 5A landing per owner direction.
 
-## 7. Decisions made without explicit owner guidance
+## 8. Decisions made without explicit owner guidance
 
 1. **Surface-material list reuse for fences** — added `chain-link` and
    `metal`, left `wood-decking`/`composite-decking`/`vinyl-siding` as-is
    rather than renaming to vertical-neutral names (`wood`/`composite`/
-   `vinyl`), to avoid touching an already-tested enum. Naming is slightly
-   awkward for a fence (`wood-decking` describing a fence board) but
-   unambiguous. Flagged for revisit.
+   `vinyl`), to avoid touching an already-tested enum before integration.
+   **Resolved by the owner:** rename during integration, before this
+   becomes a persisted public schema contract — not now. See architecture
+   doc §K item 4.
 2. **Duplicate add-on selections are deduped, not rejected** — a
    `selectedAddOnIds` array containing the same id twice is treated as one
    selection rather than a validation error, on the reasoning that it's
@@ -341,8 +393,12 @@ is gated on Phase 5A landing per owner direction.
    guarantee — that's inherent to the "isolated, no UI" scope of this
    phase.
 
-## 8. Remaining questions for the owner
+## 9. Remaining questions for the owner
 
-See the parent architecture doc's §K for the consolidated list (uncertain-
-AI-finding review policy, size-category-vs-measured UI default,
-`packages/config` registry timing, surface-material naming).
+All four items previously open in the parent architecture doc's §K
+(`packages/config` registry timing, uncertain-AI-finding review policy,
+size-category-vs-measured UI default, surface-material naming) were
+resolved by the owner alongside approving this adversarial review — see
+that section's current text. No open product questions remain from this
+document. The only items still outstanding are purely mechanical
+integration work, gated on Phase 5A landing (§7).
