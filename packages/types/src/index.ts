@@ -559,33 +559,49 @@ export interface Quote {
 
 /**
  * ====================== Pressure washing (proposed) =======================
- * Second-vertical architecture spike (TallyVis V2, isolated worktree). These
- * types exist and are unit-tested (`packages/pricing`'s
- * `calculatePressureWashingEstimate`) but are DELIBERATELY NOT YET part of
- * the `JobCharacteristics`/`PricingRules` unions above, and nothing in
- * `services/ai`, `services/api`, or either app references them. Adding a
- * variant to those unions makes every exhaustive `switch` over `.vertical`
- * in `packages/pricing` (and eventually `services/ai`) a compile error until
- * a matching case is added there too — that wiring is real estimator/dashboard/
- * AI-prompt work spanning several files, not a types change, and is left for
- * a follow-up phase once the owner approves the shape below and Phase 5A's
- * production-hardening work has landed. See the pressure-washing
- * architecture proposal doc for the full design and rationale.
+ * Second-vertical architecture spike (TallyVis V2, isolated worktree),
+ * revised per owner decision on the initial architecture proposal (see
+ * `docs/decisions/proposed-pressure-washing-industry-architecture.md` and
+ * its companion pricing specification doc). These types exist and are
+ * unit-tested (`packages/pricing`'s `calculatePressureWashingEstimate`) but
+ * are DELIBERATELY NOT YET part of the `JobCharacteristics`/`PricingRules`
+ * unions above, and nothing in `services/ai`, `services/api`, or either app
+ * references them — that integration is explicitly deferred until Phase 5A
+ * lands (owner directive). Adding a variant to those unions makes every
+ * exhaustive `switch` over `.vertical` in `packages/pricing` (and
+ * eventually `services/ai`) a compile error until a matching case is added
+ * there too — real estimator/dashboard/AI-prompt work spanning several
+ * files, not a types change.
  * ============================================================================
  */
 
-/** Gutter cleaning is explicitly out of scope — see the architecture proposal. */
+/**
+ * Approved initial category list (owner decision). Deferred: roof cleaning,
+ * gutter cleaning, commercial buildings, specialized restoration. "Sidewalk"
+ * covers walkways generally — not split into a separate category.
+ */
 export type PressureWashingServiceType =
-  "driveway" | "sidewalk" | "patio" | "pool-deck" | "house-exterior";
+  "driveway" | "sidewalk" | "patio" | "pool-deck" | "house-exterior" | "fence";
 
 /**
  * Standard pressure washing uses a concentrated high-pressure stream; soft
  * washing uses low pressure plus a cleaning solution and is the
  * industry-standard method for surfaces pressure can damage (siding, stucco,
- * roofing-adjacent trim) or that benefit from killing algae/mold at the root
- * rather than just blasting visible growth off. Modeled per service area
- * (not a single job-wide flag) because one estimate commonly mixes a
- * pressure-washed driveway with a soft-washed house exterior.
+ * fencing, roofing-adjacent trim) or that benefit from killing algae/mold at
+ * the root rather than just blasting visible growth off. Modeled per
+ * service area (not a single job-wide flag) because one estimate commonly
+ * mixes a pressure-washed driveway with a soft-washed house exterior.
+ *
+ * Owner decision: customers are never asked to choose between "pressure"
+ * and "soft" directly — most homeowners don't know or care about the
+ * distinction, only that their siding shouldn't get damaged. A business
+ * configures its own default method per service type
+ * (`PressureWashingServiceRate.defaultWashMethod`) and the estimator applies
+ * it automatically; `PressureWashingServiceArea.washMethod` is still an
+ * explicit, required field on the confirmed pricing input (so pricing math
+ * never has to look elsewhere for it), but a future estimator UI populates
+ * it FROM the business's configured default rather than prompting the
+ * customer — see the pricing specification doc.
  */
 export type WashMethod = "pressure" | "soft";
 
@@ -601,7 +617,58 @@ export type PressureWashingSurfaceMaterial =
   | "fiber-cement-siding"
   | "stucco"
   | "brick-siding"
+  | "chain-link"
+  | "metal"
   | "other";
+
+/**
+ * A business-defined flat price for a coarse size tier of a given service
+ * type (e.g. "Small driveway (1-2 cars)" → $120), used by the
+ * `"size-category"` branch of `PressureWashingSizingInput` below — see that
+ * type's own comment for why this exists as a distinct, named mechanism
+ * rather than being folded into "flat rate." `id` is business-assigned and
+ * stable (referenced by `PressureWashingSizingInput`), `label` is the
+ * customer-facing description, `price` is the flat charge for this category
+ * before material/condition/accessibility adjustments.
+ */
+export interface PressureWashingSizeCategory {
+  id: string;
+  label: string;
+  price: number;
+}
+
+/**
+ * How a service area's size was priced — owner decision: a confirmed
+ * physical measurement and a confirmed size category are DISTINCT pricing
+ * inputs, not two ways of producing the same number. This is a
+ * discriminated union specifically so the two can never be confused with
+ * each other or with an unconfirmed AI estimate (see each variant's own
+ * comment and the architecture proposal's measurement-safeguards section).
+ *
+ * There is no variant for "AI-suggested, unconfirmed" — that state can only
+ * ever exist in the AI service's own raw-observation type (future work, not
+ * in this package), never here. A `"size-category"` chosen because the
+ * customer confirmed/corrected an AI suggestion is still, by the time it
+ * reaches this type, a customer-confirmed category selection —
+ * `categorySource` records that provenance for audit/UX purposes, but the
+ * value itself carries exactly the same pricing weight as one the customer
+ * picked with no AI involved at all. Per owner decision: AI size
+ * suggestions are always coarse categories, never an exact measurement — so
+ * there is no corresponding "ai-suggested" provenance on the `"measured"`
+ * variant, only `"customer-entered"`.
+ */
+export type PressureWashingSizingInput =
+  | {
+      method: "measured";
+      squareFootage: number;
+      measurementSource: "customer-entered";
+    }
+  | {
+      method: "size-category";
+      /** Must match a `PressureWashingSizeCategory.id` configured on this service type's rate. */
+      sizeCategoryId: string;
+      categorySource: "customer-selected" | "customer-confirmed-ai-suggestion";
+    };
 
 /**
  * One service area within a single multi-service estimate (e.g. "driveway"
@@ -610,12 +677,12 @@ export type PressureWashingSurfaceMaterial =
  * caller-assigned key (not a database id) so a UI can map edits and line
  * items back to the right area across re-renders/re-pricing.
  *
- * `squareFootage` is NEVER an AI-measured fact — see `measurementSource`'s
- * own comment and the architecture proposal's measurement-safeguards
- * section. Ordinary photos carry no reliable scale reference, so a model can
- * identify surface type/material/condition but cannot responsibly claim a
- * real-world area. Pricing must only ever consume a value a customer (or the
- * business, during manual estimation) actually confirmed or entered.
+ * Every field on this type is, by construction, a CONFIRMED pricing input —
+ * exactly like `WindowCleaningCharacteristics` today, this is the far side
+ * of the human-review step, never raw/unconfirmed AI output. See `sizing`'s
+ * own comment for the one field that needed a richer shape than a plain
+ * scalar to preserve that guarantee across two genuinely different sizing
+ * workflows.
  */
 export interface PressureWashingServiceArea {
   id: string;
@@ -625,19 +692,8 @@ export interface PressureWashingServiceArea {
   /** Visible staining/algae/mold/grime severity — reuses the same three-tier scale as window cleaning's `condition` rather than inventing a parallel one. */
   condition: ConditionLevel;
   accessibility: AccessibilityLevel;
-  squareFootage: number;
-  /**
-   * `"customer-entered"`: typed in directly by whoever is filling out the
-   * estimate, no AI involved. `"customer-confirmed-ai-estimate"`: the AI
-   * suggested an approximate figure (always as an "uncertain"-tier
-   * observation — see the AI schema in the architecture proposal) and a
-   * human explicitly accepted or edited it before it reached this field.
-   * There is no third value for "AI-measured, unconfirmed" — that state
-   * must never reach `PressureWashingServiceArea`, only the AI service's own
-   * raw-observation type on the other side of the human-review step.
-   */
-  measurementSource: "customer-entered" | "customer-confirmed-ai-estimate";
-  /** Add-on service ids selected for this area — must each match a `PressureWashingAddOn.id` in the pricing configuration used to price this job. */
+  sizing: PressureWashingSizingInput;
+  /** Add-on ids selected for this area — must each match an *enabled*, applicable `PressureWashingAddOn.id` in the pricing configuration used to price this job. Duplicate ids are tolerated (deduped, never double-charged) rather than rejected — see `calculatePressureWashingEstimate`. */
   selectedAddOnIds: string[];
 }
 
@@ -649,20 +705,66 @@ export interface PressureWashingCharacteristics {
   estimatedLaborHours: number;
 }
 
+/**
+ * A business-configurable add-on (owner decision: generic catalog, not a
+ * fixed enumerated list of add-on types the way window cleaning's
+ * screens/tracks/hard-water are fixed fields). `enabled` lets a business
+ * temporarily retire an add-on without losing its configuration or
+ * breaking a historical quote that already referenced it.
+ * `applicableServiceTypes` is required and non-empty — an add-on must
+ * explicitly declare which service types it can be attached to rather than
+ * implicitly applying everywhere, so "rust removal" can't accidentally be
+ * selectable on a patio with no rust-prone metal surfaces.
+ */
 export interface PressureWashingAddOn {
   id: string;
   label: string;
   price: number;
+  enabled: boolean;
+  applicableServiceTypes: PressureWashingServiceType[];
 }
 
+/**
+ * A non-binding list of commonly-offered add-ons a business can optionally
+ * import as a starting point when setting up its catalog — NEVER a default
+ * pricing rule, never auto-applied, and deliberately carrying no price (see
+ * owner decision: "do not hardcode default example prices as mandatory
+ * pricing rules"). A future onboarding UI may offer these as one-click
+ * templates the business then prices and enables itself.
+ */
+export const PRESSURE_WASHING_STARTER_ADD_ON_SUGGESTIONS: readonly {
+  label: string;
+  description: string;
+}[] = [
+  { label: "Oil stain treatment", description: "Targeted pre-treatment for driveway/garage oil stains before washing." },
+  { label: "Rust removal", description: "Chemical treatment for rust staining from sprinklers, furniture, or metal fixtures." },
+  { label: "Algae treatment", description: "Treatment for green/black algae growth, commonly on siding, decks, or pool decks." },
+  { label: "Pre-treatment", description: "A chemical soak applied before washing to loosen heavy buildup." },
+  { label: "Post-treatment", description: "A protective or sealing treatment applied after washing." },
+  { label: "Furniture relocation", description: "Moving patio furniture, planters, or other items to access the surface being cleaned." },
+];
+
+/**
+ * A business's configured rate for one service type. At least one of
+ * `pricePerSquareFoot` or a non-empty `sizeCategories` must be configured
+ * (see `validatePressureWashingRules`) — a service type offered only via
+ * size categories simply omits `pricePerSquareFoot`, and a business that
+ * wants one flat price regardless of size defines exactly one category
+ * (e.g. "Standard") rather than this type having a third, separate
+ * "flat rate" mechanism — see the pricing specification doc for why that
+ * collapse is deliberate (owner guidance to avoid duplicating mechanisms
+ * that already do the same job).
+ */
 export interface PressureWashingServiceRate {
   serviceType: PressureWashingServiceType;
-  pricePerSquareFoot: number;
-  /** Used instead of `pricePerSquareFoot` when `useFlatRate` is true — for a business that would rather not measure a routine job (e.g. "driveways are always $150"). */
-  flatRate: number;
-  useFlatRate: boolean;
+  /** Used when a service area's confirmed `sizing.method` is `"measured"`. Omitted entirely when this service type is only offered via size categories. */
+  pricePerSquareFoot?: number;
+  /** Used when a service area's confirmed `sizing.method` is `"size-category"`. Empty when this service type is only offered via measured pricing. */
+  sizeCategories: PressureWashingSizeCategory[];
   /** Floor for this service type alone, applied before the job-wide `minimumJobPrice` floor below. */
   minimumCharge: number;
+  /** The method this business uses for this service type by default — see `WashMethod`'s own comment on why the customer is never asked directly. */
+  defaultWashMethod: WashMethod;
   /** Added when an area of this service type uses `washMethod: "soft"`. */
   softWashSurcharge: number;
 }

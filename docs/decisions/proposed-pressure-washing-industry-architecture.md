@@ -1,17 +1,54 @@
 # PROPOSED — Pressure washing as TallyVis's second industry
 
-**Status:** Draft — pending owner review. Not an accepted ADR. Deliberately
-left unnumbered: this was authored in an isolated worktree
-(`tallyvis-pressure-washing`, branch `feature/v2-pressure-washing`) in
-parallel with another agent's Phase 5A production-hardening work in the
-primary workspace, and ADR numbers are assigned sequentially off `main`.
-Renumber and re-file under `docs/decisions/00NN-...md` once accepted, after
-Phase 5A has landed.
+**Status:** Architecture and isolated implementation **approved by the
+owner**, subject to the product decisions recorded in "Revision 2" below.
+Still not an accepted ADR and still deliberately unnumbered: this was
+authored in an isolated worktree (`tallyvis-pressure-washing`, branch
+`feature/v2-pressure-washing`) in parallel with another agent's Phase 5A
+production-hardening work in the primary workspace, and ADR numbers are
+assigned sequentially off `main`. Renumber and re-file under
+`docs/decisions/00NN-...md` once Phase 5A has landed and this is actually
+integrated into shared application code.
 
-**Scope note:** this document only covers architecture and an isolated,
-database-free pricing-engine implementation. No shared application code
-(apps, services/api, services/ai) has been modified. Gutter cleaning is
-explicitly excluded per the assignment brief.
+**Scope note:** this document (and its companion,
+`proposed-pressure-washing-pricing-specification.md`) covers architecture
+and an isolated, database-free pricing-engine implementation only. No
+shared application code (apps, services/api, services/ai) has been
+modified. Gutter cleaning, roof cleaning, commercial buildings, and
+specialized restoration services are explicitly excluded.
+
+**Revision 2 (owner decisions applied):**
+
+1. **Service categories** — approved list is driveways, sidewalks/
+   walkways, patios, pool decks, house exteriors, **and fences** (added in
+   this revision). Roof cleaning, gutter cleaning, commercial buildings,
+   and specialized restoration are explicitly deferred, not merely
+   unimplemented.
+2. **Cleaning method** — pressure vs. soft wash is a business-configured
+   default per service type (`PressureWashingServiceRate.defaultWashMethod`),
+   never a choice presented to the customer. See §C.
+3. **Add-on catalog** — fully generic (`{id, label, price, enabled,
+   applicableServiceTypes}`), with a non-binding, priceless list of starter
+   suggestions (`PRESSURE_WASHING_STARTER_ADD_ON_SUGGESTIONS`) a business
+   may use as a template — never auto-applied, never a default rule. See §C.
+4. **Measurement/estimating methods** — three complementary paths are now
+   modeled as a single discriminated union,
+   `PressureWashingSizingInput` (`"measured"` vs. `"size-category"`), so a
+   customer with no idea of their driveway's dimensions can still get a
+   price from a business that's configured size-category flat pricing. See
+   §C/§D/§G.
+5. **AI schema** — revised so the AI can never emit an exact square-footage
+   value, only a coarse size-category suggestion (or "insufficient
+   evidence"), and so every AI-sourced field is explicitly separated from
+   confirmed pricing inputs. See §D.
+6. **Modular industry registry** — long-term shape documented in §B;
+   integration remains deferred until Phase 5A stabilizes (owner directive,
+   §I).
+
+Everything below reflects Revision 2. See
+`proposed-pressure-washing-pricing-specification.md` for the exact
+calculation order of operations, example pricing configurations, and
+worked customer-estimate scenarios.
 
 ---
 
@@ -124,51 +161,115 @@ changes behavior, only gains a sibling case.
 ## C. Pressure washing pricing model (implemented, isolated — see §H)
 
 Modeled as **one estimate containing multiple service areas** (driveway,
-sidewalk, patio, pool deck, house exterior), because real pressure-washing
-jobs are routinely multi-service ("drive, walk, and patio together") in a
-way window cleaning's single characteristics-per-job model doesn't need to
-handle. Per service area:
+sidewalk, patio, pool deck, house exterior, fence), because real
+pressure-washing jobs are routinely multi-service ("drive, walk, and patio
+together") in a way window cleaning's single characteristics-per-job model
+doesn't need to handle. Per service area:
 
-- `serviceType`: `driveway | sidewalk | patio | pool-deck | house-exterior`
+- `serviceType`: `driveway | sidewalk | patio | pool-deck | house-exterior | fence`
 - `surfaceMaterial`: concrete, pavers, natural stone, brick, asphalt,
-  wood/composite decking, vinyl/fiber-cement/stucco/brick siding, other
+  wood/composite decking, vinyl/fiber-cement/stucco/brick siding,
+  chain-link, metal, other
 - `washMethod`: `pressure | soft` — soft washing (low pressure + chemical)
-  is the correct method for siding/stucco and is modeled per-area, not as a
-  job-wide flag, since a job commonly mixes a pressure-washed driveway with
-  a soft-washed house exterior
+  is the correct method for siding/stucco/fencing and is modeled per-area,
+  not as a job-wide flag, since a job commonly mixes a pressure-washed
+  driveway with a soft-washed house exterior. **Owner decision:** the
+  customer is never asked to choose between the two — a business
+  configures `defaultWashMethod` per service type
+  (`PressureWashingServiceRate.defaultWashMethod`), and a future estimator
+  UI sets each area's `washMethod` from that default automatically. The
+  pricing engine itself still takes `washMethod` as an explicit, required
+  field (so the math never needs to consult configuration it wasn't
+  already given), but nothing customer-facing presents it as a decision.
 - `condition`: reuses the existing `good | fair | poor` scale (visible
   staining/algae/mold severity) rather than inventing a parallel one
 - `accessibility`: reuses the existing `easy | moderate | difficult` scale
-- `squareFootage` + `measurementSource` (see §G — the measurement safeguard)
+- `sizing`: a `PressureWashingSizingInput` — see below, replaces the first
+  revision's plain `squareFootage` + `measurementSource` fields
 - `selectedAddOnIds`: per-area add-ons (e.g. rust-stain treatment)
 
-Pricing rules support exactly what the brief asked for:
+### Three complementary sizing workflows (owner decision)
 
-- **Per-square-foot** OR **flat-rate** per service type (`useFlatRate` flag)
+A single confirmed-pricing-input field can't just be "a number" anymore —
+the owner approved three complementary ways an estimate's size gets
+determined, and required that a confirmed size **category** and a
+confirmed physical **measurement** be represented as distinct pricing
+inputs, never conflated. `PressureWashingSizingInput` is a discriminated
+union with exactly two variants:
+
+```ts
+type PressureWashingSizingInput =
+  | { method: "measured"; squareFootage: number; measurementSource: "customer-entered" }
+  | { method: "size-category"; sizeCategoryId: string; categorySource: "customer-selected" | "customer-confirmed-ai-suggestion" };
+```
+
+- **(A) Customer-entered/confirmed physical measurement** — `"measured"`.
+  The customer (or the business, during manual estimation) enters an exact
+  square footage.
+- **(B) Business-defined size categories with flat-rate pricing** —
+  `"size-category"`. A business configures named tiers per service type
+  (e.g. "Small driveway (1-2 cars)" → $120, "Large (3+ cars)" → $220, or
+  just one tier, "Standard," for a business that wants one flat price
+  regardless of size). A customer who has no idea of their driveway's
+  dimensions picks a tier instead of measuring anything — this is what
+  makes "a customer who does not know physical dimensions must still be
+  able to obtain an estimate" true, structurally, not just as a UX
+  aspiration.
+- **(C) AI-assisted visual classification, then customer confirmation** —
+  also flows into `"size-category"`, via `categorySource:
+  "customer-confirmed-ai-suggestion"`. See §D for why the AI side of this
+  can only ever suggest a coarse category, never a number.
+
+There is deliberately no third variant for an unconfirmed AI estimate, and
+no "flat rate" mechanism separate from size categories — a business that
+wants a single flat price per service type just configures one category.
+This collapses what might otherwise be three overlapping pricing
+mechanisms (per-sqft, flat-rate, size-tiers) into two, per the owner's
+general guidance to avoid duplicating mechanisms that already do the same
+job.
+
+### Pricing rules
+
+- A rate per service type offers **per-square-foot pricing** (for
+  `"measured"` areas) and/or **a list of size categories with flat prices**
+  (for `"size-category"` areas) — at least one must be configured; a
+  service type can support both simultaneously.
 - **Minimum service charge** per service type, applied before a job-wide
   **minimum job price** floor (mirrors window cleaning's own minimum-job
-  pattern)
+  pattern).
 - **Surface material multipliers** and **condition multipliers**, applied
-  multiplicatively alongside the existing accessibility multiplier
-- **Soft-wash surcharge** per service type
-- **Add-on services** — a generic `{ id, label, price }` catalog rather than
+  multiplicatively alongside the existing accessibility multiplier — to
+  both measured and size-category base prices identically (§ pricing spec).
+- **Soft-wash surcharge** per service type, added flat (never multiplied).
+- **Add-on services** — a fully generic catalog
+  (`{id, label, price, enabled, applicableServiceTypes}`) rather than
   hardcoded add-on types, so a business can define its own (sealing, rust
-  treatment, efflorescence treatment, etc.) without a schema change
+  treatment, algae treatment, etc.) without a schema change. `enabled` lets
+  a business retire an add-on without deleting it (and without breaking a
+  historical quote that referenced it); `applicableServiceTypes` is
+  required and non-empty, so an add-on must explicitly opt in to the
+  service types it can attach to. A non-binding, priceless starter list
+  (`PRESSURE_WASHING_STARTER_ADD_ON_SUGGESTIONS` — oil stain treatment,
+  rust removal, algae treatment, pre-treatment, post-treatment, furniture
+  relocation) exists only as onboarding-template copy; it is never
+  instantiated as a rule and carries no price, per the owner's explicit
+  "do not hardcode default example prices as mandatory pricing rules."
+  Duplicate add-on selections within one area are deduped, never charged
+  twice.
 - **Multi-service estimates** — the core structural feature, not an
-  afterthought
-- **Travel fee**, same as window cleaning
+  afterthought.
+- **Travel fee**, same as window cleaning.
 
-See `packages/pricing/src/pressureWashing.ts` for the full calculation and
-`packages/pricing/src/__tests__/pressureWashing.test.ts` for verified
-behavior (single area, multi-area, flat rate, soft-wash surcharge, add-ons,
-per-service and job-wide minimums, unknown-add-on/unconfigured-rate error
-handling).
+See `packages/pricing/src/pressureWashing.ts` for the full calculation
+(including the explicit, documented order of operations) and
+`proposed-pressure-washing-pricing-specification.md` for example
+configurations and worked customer scenarios.
 
 ## D. Proposed AI analysis schema
 
 Mirrors `services/ai`'s existing `RawPropertyObservation` shape
 (`ObservedValue<T>` + `EvidenceAssessment`) rather than inventing a new
-uncertainty model:
+uncertainty model, revised per the owner's explicit AI-analysis decisions:
 
 ```ts
 interface RawPressureWashingObservation {
@@ -177,12 +278,17 @@ interface RawPressureWashingObservation {
     serviceType: ObservedValue<PressureWashingServiceType>;
     surfaceMaterial: ObservedValue<PressureWashingSurfaceMaterial>;
     condition: ObservedValue<ConditionLevel>;
+    /** Visible staining/algae/mold/rust — surfaced separately from the coarser `condition` tier so a customer sees *why*, not just a tier. */
+    visibleStainsOrBuildup: ObservedValue<string[]>;
+    /** e.g. "narrow side-yard gate," "steep grade," "no water access point." */
+    accessibilityConcerns: ObservedValue<string[]>;
     /**
-     * Deliberately NOT squareFootage. An ordinary photo has no reliable
-     * scale reference, so the model may only ever classify a RELATIVE size
-     * tier — never claim a real-world measurement. See §G.
+     * Deliberately NOT squareFootage, and never a bare "observed" value —
+     * an ordinary photo has no reliable scale reference, so the model may
+     * only ever classify a RELATIVE size tier, with "unknown" a fully
+     * legitimate, expected answer, not a degraded one. See §G.
      */
-    approximateSizeTier: ObservedValue<"small" | "medium" | "large">;
+    approximateSizeCategory: ObservedValue<"small" | "medium" | "large">;
   }[];
   overallConfidence: ConfidenceLevel;
   warnings: string[];
@@ -190,40 +296,67 @@ interface RawPressureWashingObservation {
 }
 ```
 
-The critical departure from the window-cleaning schema: there is **no
-`squareFootage` field for the AI to fill in at all**, in any status
-(`observed`/`uncertain`/`unknown`). Giving the model a numeric field it can
-mark `"observed"` invites exactly the failure mode ADR 0023 (guided-capture
-evidence confidence) already had to defend against for window counts — a
-confidently-stated number that photo evidence can't actually support — and
-square-footage estimation from an uncalibrated photo is strictly less
-reliable than counting discrete windows. `approximateSizeTier` gives the
-model a way to be useful (steering the customer's manual-measurement UI
-toward a sensible default range) without ever producing a number that could
-leak into pricing unconfirmed.
+Owner requirements this satisfies directly:
+
+- The AI may suggest surface type, surface material, visible condition,
+  visible stains/buildup, potential accessibility concerns, and an
+  optional coarse size category — and nothing else. It never computes or
+  suggests a price.
+- `approximateSizeCategory`'s `ObservedValue` **must** support `"unknown"`
+  — there is no numeric field for the model to fall back to instead, so
+  "insufficient evidence" is a normal, structurally-supported outcome, not
+  a failure mode the schema fights against.
+- **No exact square footage is ever inferred from ordinary photographs** —
+  there is no field for it, in any status. This is the critical departure
+  from the window-cleaning schema: giving the model a numeric field it can
+  mark `"observed"` invites exactly the failure mode ADR 0023
+  (guided-capture evidence confidence) already had to defend against for
+  window counts, and square-footage estimation from an uncalibrated photo
+  is strictly less reliable than counting discrete windows.
+- Every field here stays in `RawPressureWashingObservation` — a type that,
+  by design (mirroring `RawPropertyObservation` today), never reaches
+  `packages/pricing`. Only a human-reviewed `PressureWashingServiceArea`
+  (built from this plus a human confirmation step) can. "AI findings must
+  remain separate from confirmed pricing inputs" is enforced by this
+  package boundary, not by convention.
+- **Materially price-affecting uncertainty requires confirmation or manual
+  review** — a future reconciliation step (mirroring `reconcile.ts`'s
+  existing "defaulted + flagged note" pattern) must not silently default an
+  uncertain `condition` or `approximateSizeCategory` to a cheap-looking
+  value; this is flagged as an open design question for that future phase,
+  not resolved here (see §K).
 
 ## E. Customer estimating workflow
 
 Reuses the existing guided-capture pattern (photos → AI observes → human
-reviews/corrects → price), extended for multiple areas:
+reviews/corrects → price), extended for multiple areas and the new
+three-workflow sizing model:
 
-1. Customer selects which services they want (driveway, patio, etc.) —
-   mirrors the existing service-preference step.
+1. Customer selects which services they want (driveway, patio, fence,
+   etc.) — mirrors the existing service-preference step.
 2. Photos per selected area, reusing the existing upload/compression
    pipeline and `IndustryConfig` photo guidance (new copy: "include a
    reference object if possible — a car, a 12-inch paver, a door — so we
-   can judge scale," since pressure washing's biggest evidence gap is scale,
-   not framing).
-3. AI returns `surfaceMaterial`/`condition`/`approximateSizeTier` per area
-   (§D) — never a measurement claimed as fact.
-4. **Guided measurement step (new, required)**: for each area, the customer
-   either (a) enters a measurement directly (length × width, with common
-   presets like "two-car driveway ≈ 600 sq ft" to reduce friction), or (b)
-   confirms/adjusts an AI-suggested range derived from `approximateSizeTier`
-   — either path sets `measurementSource` accordingly (§G). This step
-   cannot be skipped the way, say, an already-correct window count can be
-   silently accepted — square footage directly drives price and has no
-   AI-observed fallback to silently accept.
+   can judge scale," since pressure washing's biggest evidence gap is
+   scale, not framing).
+3. AI returns `surfaceMaterial`/`condition`/visible stains/accessibility
+   concerns/`approximateSizeCategory` per area (§D) — never a measurement
+   claimed as fact, and "unknown" whenever evidence doesn't support a
+   classification.
+4. **Sizing step (new, required)** — presented differently depending on
+   what the business has configured for that service type:
+   - If the business offers size-category pricing: the customer picks a
+     tier (pre-highlighted with the AI's suggestion, if any, visually
+     marked exactly like an uncertain AI field is marked today — never
+     silently pre-applied) → `sizing = { method: "size-category",
+     sizeCategoryId, categorySource }`.
+   - If the business offers measured pricing: the customer enters a real
+     measurement → `sizing = { method: "measured", squareFootage,
+     measurementSource: "customer-entered" }`.
+   - If a business offers both, the customer picks whichever they're able
+     to do — this is exactly what lets a customer who doesn't know their
+     driveway's dimensions still get a price, as long as the business
+     configured at least a size-category option.
 5. Review/confirm screen (reuses `AiObservationSummary`'s existing
    uncertain-field visual treatment) → priced via
    `calculatePressureWashingEstimate` → quote.
@@ -231,14 +364,26 @@ reviews/corrects → price), extended for multiple areas:
 ## F. Business pricing-configuration workflow
 
 Dashboard rate-card screen, structurally parallel to today's
-`PricingRulesForm` but per-service-type instead of one flat form: a rate
-row per `PressureWashingServiceType` (per-sqft rate, flat-rate toggle +
-amount, minimum charge, soft-wash surcharge), a surface-material multiplier
-table, a condition multiplier table (shared row styling with the existing
-difficulty-multiplier table), and an add-on catalog editor (add/remove
-`{ label, price }` rows). `validatePressureWashingRules` already gives this
-form itemized, field-specific error messages for free, the same way
-`validatePricingRules` does for window cleaning's form today.
+`PricingRulesForm` but per-service-type instead of one flat form:
+
+- A rate row per `PressureWashingServiceType` (optional per-sqft rate,
+  minimum charge, default wash method, soft-wash surcharge).
+- A size-category editor per service type (add/remove/reorder
+  `{label, price}` tiers) — a business that wants only flat pricing for a
+  service type configures exactly one tier here and skips the per-sqft
+  rate entirely.
+- A surface-material multiplier table and a condition multiplier table
+  (shared row styling with the existing difficulty-multiplier table).
+- An add-on catalog editor: add/remove/enable/disable entries, each with
+  its own label, price, and applicable-service-type checklist. A "start
+  from suggestions" action offers
+  `PRESSURE_WASHING_STARTER_ADD_ON_SUGGESTIONS`' labels/descriptions as
+  one-click templates the business must still price and enable itself —
+  nothing pre-fills a price.
+
+`validatePressureWashingRules` already gives this form itemized,
+field-specific error messages for free, the same way `validatePricingRules`
+does for window cleaning's form today.
 
 ## G. Measurement limitations and safeguards
 
@@ -251,42 +396,54 @@ enforced structurally, not just by instruction:
   footage from a 2D image with any reliability. This is a property of
   optics, not a model-quality problem a better prompt fixes.
 - The AI schema (§D) **structurally cannot** emit a square-footage value at
-  all — there is no field for it. It can only emit a coarse relative tier.
-  This removes the entire failure class of "the AI stated a number
-  confidently and it was wrong" for the one field that matters most to
-  price.
-- `PressureWashingServiceArea.measurementSource` is a closed two-value enum
-  (`"customer-entered" | "customer-confirmed-ai-estimate"`) — there is no
-  third value for an unconfirmed AI figure, so that state cannot reach the
-  pricing engine even as a bug; it would have to be smuggled in as one of
-  the two legitimate values, which is a much easier thing to catch in
-  review/tests than an open-ended "confidence" field that's easy to
-  silently downgrade and forget to check.
-- The UI must visually mark any pre-filled-but-AI-sourced measurement the
+  all — there is no field for it, in any status. It can only emit a coarse
+  category, and `"unknown"` is a first-class, fully legitimate answer, not
+  a degraded fallback. This removes the entire failure class of "the AI
+  stated a number confidently and it was wrong" for the one field that
+  matters most to price.
+- `PressureWashingSizingInput` is a closed, two-variant discriminated union
+  (`"measured"` vs. `"size-category"`), each with its own closed
+  provenance enum (`measurementSource: "customer-entered"` only;
+  `categorySource: "customer-selected" | "customer-confirmed-ai-suggestion"`).
+  There is no variant and no provenance value for an unconfirmed AI figure
+  of any kind — that state cannot reach the pricing engine even as a bug;
+  it would have to be smuggled in as one of the legitimate values, which is
+  a much easier thing to catch in review/tests than an open-ended
+  "confidence" field that's easy to silently downgrade and forget to check.
+  This also directly satisfies the owner's requirement that a confirmed
+  size category and a confirmed physical measurement be represented as
+  distinct pricing inputs — they are two different variants of the same
+  union, never interchangeable or coercible into each other.
+- The UI must visually mark any pre-filled-but-AI-sourced size category the
   same way `AiObservationSummary` already visually distinguishes uncertain
   fields today (not just differently worded — ADR 0014 already established
   this bar for window cleaning; this carries it forward) and must require
   an explicit affirmative action to accept it, not silent auto-apply (ADR
   0014 also already fixed exactly this failure mode once, for window
   count — don't reintroduce it here).
-- Flat-rate pricing (§C) exists specifically as the opt-out for a business
-  that would rather not depend on measurement accuracy at all for routine,
-  size-insensitive jobs.
+- Size-category pricing (§C) exists specifically as the path for a customer
+  who doesn't know and can't easily find their service area's physical
+  dimensions — the owner's explicit requirement that such a customer must
+  still be able to get a price, as long as the business has configured at
+  least one category for that service type.
 
 ## H. Proposed file changes
 
 **Already implemented in this worktree (isolated, additive, database-free,
-unit-tested — see commit diff):**
+unit-tested — see commit history):**
 
-- `packages/types/src/index.ts` — added `PressureWashingServiceType`,
-  `WashMethod`, `PressureWashingSurfaceMaterial`,
+- `packages/types/src/index.ts` — `PressureWashingServiceType` (including
+  `fence`), `WashMethod`, `PressureWashingSurfaceMaterial`,
+  `PressureWashingSizeCategory`, `PressureWashingSizingInput`,
   `PressureWashingServiceArea`, `PressureWashingCharacteristics`,
-  `PressureWashingAddOn`, `PressureWashingServiceRate`,
-  `PressureWashingPricingRules`. **Not** added to the `JobCharacteristics`/
-  `PricingRules` unions yet (see the file's own comment on why).
+  `PressureWashingAddOn`, `PRESSURE_WASHING_STARTER_ADD_ON_SUGGESTIONS`,
+  `PressureWashingServiceRate`, `PressureWashingPricingRules`. **Not** added
+  to the `JobCharacteristics`/`PricingRules` unions yet (see the file's own
+  comment on why).
 - `packages/pricing/src/pressureWashing.ts` —
-  `calculatePressureWashingEstimate()`, pure, mirrors
-  `windowCleaning.ts`'s structure and sanity-check pattern.
+  `calculatePressureWashingEstimate()`, pure, with an explicit documented
+  order-of-operations comment and the sizing/add-on/wash-method rules from
+  Revision 2.
 - `packages/pricing/src/validatePressureWashingRules.ts` /
   `validatePressureWashingCharacteristics.ts` — standalone validators,
   mirroring `validatePricingRules.ts`/`validateCharacteristics.ts`. Not
@@ -294,12 +451,13 @@ unit-tested — see commit diff):**
   switches yet.
 - `packages/pricing/src/__tests__/pressureWashing.test.ts` /
   `validatePressureWashingRules.test.ts` /
-  `validatePressureWashingCharacteristics.test.ts` — 24 new tests, all
-  passing; all 48 pre-existing tests across `packages/types`,
-  `packages/pricing`, `@tallyvis/ai`, and `@tallyvis/config` still pass
-  unchanged (72 total in `packages/pricing` alone).
+  `validatePressureWashingCharacteristics.test.ts` — see the pricing
+  specification doc's "Exact unit test results" section for the full,
+  current count and output.
 - `packages/pricing/src/index.ts` — three new exports, clearly commented as
   not-yet-wired.
+- `docs/decisions/proposed-pressure-washing-pricing-specification.md` (new)
+  — order of operations, example configurations, worked customer scenarios.
 
 **Future work, gated on owner approval + Phase 5A landing (not done here):**
 
@@ -397,30 +555,40 @@ conflict surface — new files plus two small additive diffs.
 
 ## K. Decisions requiring owner approval
 
-1. **Service-type list** — confirm `driveway | sidewalk | patio | pool-deck | house-exterior`
-   is the full v1 set (gutter cleaning excluded per brief; also excluded:
-   roofs, fences, decks as separate top-level types — fence/deck washing
-   could instead be offered as `surfaceMaterial` variants of an existing
-   type, or added as new service types later).
-2. **Add-on catalog** — generic business-defined `{label, price}` add-ons
-   (as implemented) vs. a fixed enumerated add-on list (sealing, rust
-   treatment, etc.) the way window cleaning's screens/tracks/hard-water are
-   fixed fields rather than a generic list.
-3. **Measurement UX** — guided manual entry with presets (as proposed in
-   §E) vs. a simpler "pick a size tier" selector that skips square-footage
-   entirely and prices off `flatRate`/tiers only (less precise, much less
-   friction for the customer — may suit this vertical better than window
-   cleaning's exact-count model).
-4. **Sequencing relative to Phase 5A** — confirm the recommendation in §I to
-   pause all integration work (not the isolated pricing engine, which is
-   done) until Phase 5A merges.
-5. **`packages/config` registry scope** (§B.3) — whether to build the
+**Resolved by the owner (Revision 2):** service-type list (now includes
+fence; roofs/gutters/commercial/restoration deferred), add-on catalog shape
+(generic, not fixed-enum), measurement UX (all three workflows, not a
+single choice), Phase 5A sequencing (integration paused until it lands),
+and the AI size-signal question (coarse category with a required "unknown"
+state, as proposed). See this document's Revision 2 header for the exact
+decisions as given.
+
+**Still open, carried forward from Revision 1 / newly surfaced in this
+revision:**
+
+1. **`packages/config` registry scope** (§B.3) — whether to build the
    cross-cutting registry now (more upfront work, pays off if a third
    vertical is likely soon) or defer it and wire pressure washing directly
    alongside window cleaning the same ad hoc way window cleaning itself was
    built (less upfront work, more rework if a third vertical arrives soon
    after).
-6. **AI schema approach for `approximateSizeTier`** (§D) — three tiers
-   (small/medium/large) as proposed, vs. no AI size signal at all for v1
-   (simpler, and arguably more honest given how weak photo-based size
-   signal really is without a reference object).
+2. **Uncertain, materially-price-affecting AI findings** (§D's last bullet)
+   — when a future reconciliation step inherits an uncertain `condition` or
+   `approximateSizeCategory` that would change the price significantly,
+   should it (a) default conservatively with a prominent review note
+   (window cleaning's existing pattern), or (b) refuse to auto-price at all
+   and force a manual-review/business-confirmation step before any
+   quote number is shown to the customer? This is a real product decision
+   about customer experience vs. pricing-accuracy risk, not something to
+   infer from the window-cleaning precedent.
+3. **Size-category vs. measured pricing default** — when a business
+   configures both for a service type, should the estimator default to
+   offering the category picker (lower friction) or the measurement field
+   (more precise) first? A real UX decision once §E is actually built.
+4. **Surface-material naming debt** — `wood-decking`/`composite-decking`/
+   `vinyl-siding` read oddly when reused for a fence made of the same
+   material (a wood fence isn't "decking"). Added `chain-link`/`metal`
+   rather than renaming the existing values, to avoid churn in an
+   already-tested enum — flagged here as a decision made without owner
+   guidance (see the pricing specification doc's "decisions made without
+   guidance" section) in case a rename is preferred before this integrates.

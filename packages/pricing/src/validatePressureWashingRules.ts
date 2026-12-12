@@ -10,7 +10,7 @@ import type {
  * pressure-washing vertical. Deliberately NOT wired into
  * `validatePricingConfiguration`'s switch yet — see packages/types'
  * "Pressure washing (proposed)" section for why this whole vertical is
- * isolated pending owner approval.
+ * isolated pending Phase 5A.
  */
 
 const SERVICE_TYPES: readonly PressureWashingServiceType[] = [
@@ -19,6 +19,7 @@ const SERVICE_TYPES: readonly PressureWashingServiceType[] = [
   "patio",
   "pool-deck",
   "house-exterior",
+  "fence",
 ];
 
 const SURFACE_MATERIALS: readonly PressureWashingSurfaceMaterial[] = [
@@ -33,6 +34,8 @@ const SURFACE_MATERIALS: readonly PressureWashingSurfaceMaterial[] = [
   "fiber-cement-siding",
   "stucco",
   "brick-siding",
+  "chain-link",
+  "metal",
   "other",
 ];
 
@@ -47,6 +50,8 @@ const ACCESSIBILITY_LEVELS: readonly (keyof PressureWashingPricingRules["difficu
   "moderate",
   "difficult",
 ];
+
+const WASH_METHODS = ["pressure", "soft"] as const;
 
 function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -73,17 +78,44 @@ export function validatePressureWashingRules(rules: PressureWashingPricingRules)
       }
       const rate = matches[0];
       if (!rate) continue;
-      if (!isNonNegativeNumber(rate.pricePerSquareFoot)) {
-        errors.push(`Price per square foot for "${serviceType}" must be a non-negative number.`);
+
+      const hasPerSquareFoot = rate.pricePerSquareFoot !== undefined;
+      if (hasPerSquareFoot && !isNonNegativeNumber(rate.pricePerSquareFoot)) {
+        errors.push(`Price per square foot for "${serviceType}" must be a non-negative number when configured.`);
       }
-      if (!isNonNegativeNumber(rate.flatRate)) {
-        errors.push(`Flat rate for "${serviceType}" must be a non-negative number.`);
+
+      if (!Array.isArray(rate.sizeCategories)) {
+        errors.push(`Size categories for "${serviceType}" must be an array.`);
+      } else {
+        const categoryIds = new Set<string>();
+        for (const category of rate.sizeCategories) {
+          if (!category.id) {
+            errors.push(`A size category for "${serviceType}" is missing an id.`);
+          } else if (categoryIds.has(category.id)) {
+            errors.push(`Duplicate size category id "${category.id}" for "${serviceType}".`);
+          } else {
+            categoryIds.add(category.id);
+          }
+          if (!category.label) {
+            errors.push(`Size category "${category.id ?? "(missing id)"}" for "${serviceType}" is missing a label.`);
+          }
+          if (!isNonNegativeNumber(category.price)) {
+            errors.push(`Size category "${category.id ?? "(missing id)"}" for "${serviceType}" price must be a non-negative number.`);
+          }
+        }
+
+        if (!hasPerSquareFoot && rate.sizeCategories.length === 0) {
+          errors.push(
+            `Service type "${serviceType}" must configure either a price per square foot or at least one size category.`,
+          );
+        }
       }
-      if (typeof rate.useFlatRate !== "boolean") {
-        errors.push(`"useFlatRate" for "${serviceType}" must be a boolean.`);
-      }
+
       if (!isNonNegativeNumber(rate.minimumCharge)) {
         errors.push(`Minimum charge for "${serviceType}" must be a non-negative number.`);
+      }
+      if (!(WASH_METHODS as readonly string[]).includes(rate.defaultWashMethod)) {
+        errors.push(`Default wash method for "${serviceType}" must be one of ${WASH_METHODS.join(", ")}.`);
       }
       if (!isNonNegativeNumber(rate.softWashSurcharge)) {
         errors.push(`Soft wash surcharge for "${serviceType}" must be a non-negative number.`);
@@ -136,8 +168,23 @@ export function validatePressureWashingRules(rules: PressureWashingPricingRules)
       } else {
         seenIds.add(addOn.id);
       }
+      if (!addOn.label) {
+        errors.push(`Add-on "${addOn.id ?? "(missing id)"}" is missing a label.`);
+      }
       if (!isNonNegativeNumber(addOn.price)) {
         errors.push(`Add-on "${addOn.id ?? "(missing id)"}" price must be a non-negative number.`);
+      }
+      if (typeof addOn.enabled !== "boolean") {
+        errors.push(`Add-on "${addOn.id ?? "(missing id)"}" "enabled" must be a boolean.`);
+      }
+      if (!Array.isArray(addOn.applicableServiceTypes) || addOn.applicableServiceTypes.length === 0) {
+        errors.push(`Add-on "${addOn.id ?? "(missing id)"}" must declare at least one applicable service type.`);
+      } else {
+        for (const serviceType of addOn.applicableServiceTypes) {
+          if (!(SERVICE_TYPES as readonly string[]).includes(serviceType)) {
+            errors.push(`Add-on "${addOn.id ?? "(missing id)"}" references unknown service type "${serviceType}".`);
+          }
+        }
       }
     }
   }
