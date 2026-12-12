@@ -4,6 +4,8 @@ import type { AuthSession } from "../auth/session";
 import type { Queryable } from "../db/pg/client";
 import type { PublicBusinessSummary } from "./quoteSharing";
 import { setPassword } from "./auth";
+import { getSubscriptionByBusinessId } from "./subscriptions";
+import { buildEntitlementContext, resolveEntitlementState, hasBrandingRemovalEntitlement } from "./entitlements";
 import {
   completeOnboarding as completeOnboardingRepo,
   getBusinessById,
@@ -226,5 +228,22 @@ export async function resolvePublicBusinessSummary(
   if (!embedId) return undefined;
   const business = await resolveEmbedBusiness(db, embedId);
   if (!business) return undefined;
-  return { name: business.name, phone: business.phone, logoUrl: business.logoUrl, brandColor: business.brandColor };
+
+  // TallyVis V2 Phase 3 (2026-12) — whether to hide "Powered by Tallyvis"
+  // on this business's embedded estimator (`StepShell.tsx`). Resolved
+  // here, not left to the client, so the decision is server-authoritative
+  // like every other entitlement check — a business can never flip this
+  // on for itself beyond what its real subscription/trial grants.
+  const subscription = await getSubscriptionByBusinessId(db, business.id);
+  const ctx = await buildEntitlementContext(db, business, subscription);
+  const state = resolveEntitlementState(ctx);
+  const removesTallyvisBranding = hasBrandingRemovalEntitlement(state, subscription?.planId);
+
+  return {
+    name: business.name,
+    phone: business.phone,
+    logoUrl: business.logoUrl,
+    brandColor: business.brandColor,
+    removesTallyvisBranding,
+  };
 }

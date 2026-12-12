@@ -10,6 +10,7 @@ import type { VerifiedGoogleIdentity } from "../auth/googleOAuth";
 import { notifyAdminOfNewSignup } from "./adminNotifications";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
 import { attributeAcquisition } from "./acquisitionAttribution";
+import { startTrialForNewBusiness } from "./subscriptions";
 import type { Business } from "@tallyvis/types";
 
 /**
@@ -158,6 +159,10 @@ async function createAccountFromGoogle(
       const business = await createBusiness(tx, { name: businessName, email: identity.email, needsOnboarding: true });
       createdBusiness = business;
       await createInitialPricingConfiguration(tx, business.id, windowCleaningDefaultPricingRules);
+      // TallyVis V2 Phase 3 (2026-12) — same automatic no-card trial grant
+      // as the password signup path (`services/auth.ts`'s `signUp`); see
+      // `startTrialForNewBusiness`'s own comment.
+      await startTrialForNewBusiness(tx, business.id, identity.email);
       const user = await createUser(tx, business.id, identity.email, null);
       await createAuthIdentity(tx, user.id, {
         provider: GOOGLE_PROVIDER,

@@ -1,25 +1,33 @@
 import { cookies } from "next/headers";
-import { isPlanId, getTrialDaysForNewSubscription } from "@tallyvis/config";
-import { billingConfigured, getSubscription, isTrialEligible } from "@tallyvis/api";
+import { isPlanId, isBillingInterval, getTrialDaysForNewSubscription } from "@tallyvis/config";
+import { billingConfigured, getSubscription, getEntitlementStateForSession } from "@tallyvis/api";
 import { requireContext } from "@/lib/session";
-import { INTENDED_PLAN_COOKIE_NAME } from "@/lib/constants";
+import { INTENDED_PLAN_COOKIE_NAME, INTENDED_INTERVAL_COOKIE_NAME } from "@/lib/constants";
 import { PlanSelector } from "@/components/dashboard/PlanSelector";
 
 /**
- * Phase 14 — plan selection (see
- * docs/decisions/0016-onboarding-billing-embed.md).
+ * Phase 14 plan selection (see docs/decisions/0016-onboarding-billing-embed.md),
+ * reframed for TallyVis V2 Phase 3 (2026-12): every new business now
+ * already has a real, no-card, 30-day trial automatically granted at
+ * signup (`services/auth.ts`'s `signUp`/`services/googleAuth.ts`'s Google
+ * signup path — see `startTrialForNewBusiness`), so this page is no
+ * longer "choose a plan to start your trial" — it's "you're already
+ * trialing; pick a plan whenever you're ready to add billing." Per the
+ * brief's own instruction, this phase does NOT rebuild the onboarding
+ * flow/navigation itself (a business still lands here right after
+ * signup) — only this page's copy and the entitlement state it reads,
+ * which were actively WRONG under the old framing: `isTrialEligible`
+ * would already read `false` for every brand-new business (the auto-trial
+ * stamps `trialUsedAt` at signup), so the old copy would have told every
+ * new customer "you've already used your free trial" the moment they
+ * finished signing up.
  *
- * Hardening note (post-launch audit): this page previously called
- * `cookies().delete(...)` directly in the Server Component's render body
- * to consume the intended-plan cookie. Next.js only allows cookies to be
- * mutated inside a Server Action or Route Handler — doing it here threw
- * "Cookies can only be modified in a Server Action or Route Handler" on
- * every single render, which is exactly the "Choose Plan" error this was
- * reported as. The cookie is now only ever READ here (reading during
- * render is fine); it's cleared as a side effect of `startTrialAction`/
- * `createCheckoutSessionAction` in `subscriptionActions.ts`, both real
- * Server Actions, once a plan is actually chosen. Until then the cookie
- * simply expires on its own (1 hour) — harmless either way.
+ * Hardening note (post-launch audit, unchanged from Phase 14): cookies
+ * are only ever READ here (reading during render is fine); they're
+ * cleared as a side effect of `createCheckoutSessionAction` in
+ * `subscriptionActions.ts`, a real Server Action, once a plan is actually
+ * chosen. Until then they simply expire on their own (1 hour) — harmless
+ * either way.
  */
 export default async function OnboardingPage() {
   const { db, session } = await requireContext();
@@ -27,39 +35,45 @@ export default async function OnboardingPage() {
   const store = await cookies();
   const rawIntendedPlan = store.get(INTENDED_PLAN_COOKIE_NAME)?.value;
   const intendedPlanId = rawIntendedPlan && isPlanId(rawIntendedPlan) ? rawIntendedPlan : undefined;
+  const rawIntendedInterval = store.get(INTENDED_INTERVAL_COOKIE_NAME)?.value;
+  const intendedInterval = rawIntendedInterval && isBillingInterval(rawIntendedInterval) ? rawIntendedInterval : undefined;
   const trialDays = getTrialDaysForNewSubscription();
 
-  // Trial-abuse hardening (see docs/decisions/0034-trial-eligibility.md):
-  // re-derived here purely to drive this page's own copy/button label —
-  // the SAME check runs again, authoritatively, server-side inside
-  // createCheckoutSessionForPlan regardless of what this page shows, so a
-  // stale or tampered client can never grant a trial it isn't entitled to.
+  // Re-derived here purely to drive this page's own copy/button label —
+  // `createCheckoutSessionForPlan` re-derives the SAME state again,
+  // authoritatively, server-side regardless of what this page shows, so a
+  // stale or tampered client can never grant access it isn't entitled to.
   const subscription = await getSubscription(db, session);
-  const trialEligible = isTrialEligible(subscription);
+  const entitlementState = await getEntitlementStateForSession(db, session);
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Choose your plan</h1>
         <p className="text-ink-soft">
-          {trialEligible ? (
+          {entitlementState === "trialing" ? (
             <>
-              Every plan includes a <span className="font-medium text-ink">{trialDays}-day free trial</span>. A
-              card is required to start — you won&rsquo;t be charged until the trial ends.
+              You&rsquo;re already on your <span className="font-medium text-ink">{trialDays}-day free trial</span>{" "}
+              — no card on file, full access right now. Pick a plan below whenever you&rsquo;re ready to add
+              billing, or keep exploring and come back to this later.
+            </>
+          ) : entitlementState === "trial_expired" ? (
+            <>
+              Your {trialDays}-day free trial has ended. Choose a plan below to keep creating quotes — a card
+              is required, and billing begins immediately.
             </>
           ) : (
-            <>
-              You&rsquo;ve already used your free trial, so choosing a plan below starts a paid
-              subscription right away — a card is required, and billing begins immediately.
-            </>
+            <>Choose a plan below — a card is required, and billing begins immediately.</>
           )}
         </p>
       </div>
       <PlanSelector
         initialPlanId={intendedPlanId}
+        initialInterval={intendedInterval}
         billingIsConfigured={billingConfigured()}
         trialDays={trialDays}
-        trialEligible={trialEligible}
+        entitlementState={entitlementState}
+        trialEndsAt={subscription?.trialEndsAt}
       />
     </div>
   );

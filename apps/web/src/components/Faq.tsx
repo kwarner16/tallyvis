@@ -40,7 +40,7 @@ const FAQS = [
   },
   {
     q: "How does the trial work?",
-    a: `Every plan includes a ${trialDays}-day free trial through Stripe Checkout. A card is required to start, and you're not charged until the trial ends.`,
+    a: `Every plan includes a ${trialDays}-day free trial, no credit card required to start. Pick a plan whenever you're ready to add billing — your card is only charged once you actually subscribe.`,
   },
   {
     q: "Can I cancel anytime?",

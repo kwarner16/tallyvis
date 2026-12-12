@@ -16,11 +16,11 @@ import { getBusinessById } from "../repositories/businesses";
 import * as customersService from "./customers";
 import * as pricingService from "./pricing";
 import { recordActivationFromPublicEstimatorSubmission } from "./activation";
-import { getSubscription, getSubscriptionByBusinessId, hasProductAccess } from "./subscriptions";
+import { getSubscription, getSubscriptionByBusinessId } from "./subscriptions";
 import { sendNewQuoteSmsAlert } from "./quoteSmsAlert";
 import { sendEstimateReadySms, sendOptInConfirmationSms } from "./customerSms";
 import { uploadQuotePhotos, validateIncomingPhotos, type PendingQuotePhoto } from "./quotePhotos";
-import { hasComplimentaryAccess } from "./creators";
+import { buildEntitlementContext, requireAccess, EntitlementError } from "./entitlements";
 
 export interface CreateQuoteInput {
   customer: CustomerInput;
@@ -133,34 +133,22 @@ export async function createQuote(db: Queryable, session: AuthSession, input: Cr
 
 /**
  * Server-authoritative subscription gate (Phase 14 — see
- * docs/decisions/0016-onboarding-billing-embed.md): `hasProductAccess`
- * treats a business with no subscription row at all as legacy/pre-billing
- * access, so this is a no-op for every business that predates Phase 14 or
- * hasn't gone through onboarding yet — it only blocks a business whose own
- * trial/subscription has actually expired or been canceled. Deliberately
- * applied only here, on the authenticated dashboard's own quote creation,
- * not on the public estimator's `createQuotePublic` — narrowing where
- * enforcement lands keeps this phase's foundation low-risk; extending it
- * to the public flow is a natural next step, not done here.
- *
- * TallyVis Founding Creator Program (see
- * docs/decisions/0040-creator-affiliate-program.md's "Free creator
- * access" section): checked FIRST, before touching `subscriptions` at
- * all. A business whose owner is an active, complimentary-access
- * founding creator never needs a real Stripe subscription in the first
- * place — this never fabricates one, it just skips the gate entirely,
- * the same "no subscription row at all is legacy access, not a lockout"
- * shape `hasProductAccess` already has, extended to one more explicit,
- * audited reason. `hasProductAccess` itself (the pure, independently
- * tested function used by the webhook/billing code below) is completely
- * unaware this check exists.
+ * docs/decisions/0016-onboarding-billing-embed.md), reimplemented in
+ * TallyVis V2 Phase 3 (2026-12) on top of the one centralized
+ * entitlement authority, `services/entitlements.ts` — see that file's
+ * own module comment for the full, exhaustive state list
+ * (complimentary/grandfathered/trialing/active/etc.) this now checks in
+ * one place, instead of a hand-written complimentary-then-subscription
+ * chain duplicated here and in `requirePublicProductAccess` below.
+ * `EntitlementError`'s own message is used directly — no second copy of
+ * the user-facing wording lives here anymore.
  */
 async function requireProductAccess(db: Queryable, session: AuthSession): Promise<void> {
-  if (await hasComplimentaryAccess(db, session.businessId)) return;
+  const business = await getBusinessById(db, session.businessId);
+  if (!business) throw new Error("Business not found.");
   const subscription = await getSubscription(db, session);
-  if (!hasProductAccess(subscription)) {
-    throw new Error("Your Tallyvis trial or subscription has ended. Reactivate your plan to create new quotes.");
-  }
+  const ctx = await buildEntitlementContext(db, business, subscription);
+  requireAccess(ctx);
 }
 
 /**
@@ -188,10 +176,17 @@ export const PUBLIC_ESTIMATOR_ACCESS_SUSPENDED_MESSAGE =
  * `requireProductAccess` gets from a validated session.
  */
 async function requirePublicProductAccess(db: Queryable, businessId: string): Promise<void> {
-  if (await hasComplimentaryAccess(db, businessId)) return;
+  const business = await getBusinessById(db, businessId);
+  if (!business) throw new Error(PUBLIC_ESTIMATOR_ACCESS_SUSPENDED_MESSAGE);
   const subscription = await getSubscriptionByBusinessId(db, businessId);
-  if (!hasProductAccess(subscription)) {
-    throw new Error(PUBLIC_ESTIMATOR_ACCESS_SUSPENDED_MESSAGE);
+  const ctx = await buildEntitlementContext(db, business, subscription);
+  try {
+    requireAccess(ctx);
+  } catch (err) {
+    if (err instanceof EntitlementError) {
+      throw new Error(PUBLIC_ESTIMATOR_ACCESS_SUSPENDED_MESSAGE);
+    }
+    throw err;
   }
 }
 

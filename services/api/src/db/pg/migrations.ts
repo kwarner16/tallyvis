@@ -60,4 +60,7 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   // under those two filenames. See each file's own comment.
   "0026_business_activation.sql",
   "0027_acquisition_attribution.sql",
+  // TallyVis V2 Phase 3 (subscription architecture, 2026-12) — see that
+  // migration file's own header comment.
+  "0028_subscription_entitlements_and_trial.sql",
 ];

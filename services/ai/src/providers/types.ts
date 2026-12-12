@@ -81,4 +81,6 @@ export type AiErrorCategory =
   | "too-many-images" // input-bounds categories — set by services/api/src/services/aiAnalysis.ts, not a provider
   | "image-too-large"
   | "invalid-image"
+  | "usage-limit" // TallyVis V2 Phase 3 — set by services/api/src/services/aiAnalysis.ts when `entitlements.ts`'s `enforceAiUsageAllowance` reports the business has used its full AI-estimate allowance for the current trial/billing period. Not a provider failure — the provider was never called.
+  | "no-access" // TallyVis V2 Phase 3 — set by services/api/src/services/aiAnalysis.ts when `entitlements.ts`'s `requireAccess` reports the business has no active trial/subscription at all (expired trial, canceled, grandfathered-but-revoked, etc.). Not a provider failure — the provider was never called.
   | "unknown";

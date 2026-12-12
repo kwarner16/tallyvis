@@ -1,6 +1,7 @@
 "use server";
 
 import { after } from "next/server";
+import { headers } from "next/headers";
 import { demoPricingConfiguration } from "@tallyvis/config";
 import type { Business, PricingConfiguration, Quote } from "@tallyvis/types";
 import {
@@ -66,13 +67,41 @@ const GENERIC_FAILURE_MESSAGE = describeAiErrorCategory("unknown");
 /** Clearly labeled per CLAUDE.md's mock/demo-labeling convention — this is never a real business, and must never be mistaken for one downstream. */
 const DEMO_BUSINESS_SUMMARY: PublicBusinessSummary = { name: "Tallyvis (Demo)", phone: "" };
 
-/** Stable, non-secret key `analyzePropertyPublic`'s de-dup cache uses — the AI analysis step is otherwise entirely business-agnostic (see `runAnalysisFor` in `services/api`), so this never needs to be, and never was, a real business id. */
-const DEMO_ANALYSIS_KEY = "public-demo";
-
 function logUnexpected(action: string, err: unknown): void {
   // Never the raw error object (could carry request/connection internals) —
   // only its own message, and only server-side.
   console.error(`[publicActions] ${action} failed unexpectedly:`, err instanceof Error ? err.message : "non-Error thrown");
+}
+
+/**
+ * TallyVis V2 Phase 3 (2026-12) cost protection for `analyzePublicPropertyAction`
+ * — this is the one unauthenticated path that triggers a real, billed AI
+ * provider call (`services/api`'s `enforceAiUsageAllowance` meters a
+ * REAL business's own plan allowance for the embedded-estimator case, but
+ * has nothing to meter against for the direct, un-embedded `/estimate`
+ * demo — see `runAnalysisFor`'s own comment). Same documented limitation
+ * as every other best-effort per-IP throttle in this codebase
+ * (`creatorApplicationPublicActions.ts`): single-process, resets on cold
+ * start, not a distributed rate limiter — acceptable here because its job
+ * is bounding a burst from one anonymous visitor, not defending against a
+ * distributed attack.
+ */
+const ANALYZE_WINDOW_MS = 60 * 1000;
+const ANALYZE_MAX_PER_WINDOW = 6;
+const analyzeAttempts = new Map<string, number[]>();
+
+async function clientKey(): Promise<string> {
+  const h = await headers();
+  return h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
+function isAnalyzeThrottled(key: string): boolean {
+  const now = Date.now();
+  const attempts = (analyzeAttempts.get(key) ?? []).filter((at) => now - at < ANALYZE_WINDOW_MS);
+  const throttled = attempts.length >= ANALYZE_MAX_PER_WINDOW;
+  if (!throttled) attempts.push(now);
+  analyzeAttempts.set(key, attempts);
+  return throttled;
 }
 
 async function requirePublicBusiness(embedId: string): Promise<Business> {
@@ -183,6 +212,11 @@ export async function analyzePublicPropertyAction(
   input: AnalyzePropertyInput,
   embedId?: string,
 ): Promise<ActionResult<AnalyzePublicPropertyResult>> {
+  const key = await clientKey();
+  if (isAnalyzeThrottled(key)) {
+    return { ok: false, message: "You're analyzing photos a bit fast — please wait a moment and try again." };
+  }
+
   // Safe, non-secret stage trace for exactly this kind of failure — never
   // the embed id itself, a photo, or any customer data, only presence/
   // counts/categories. Existing @tallyvis/ai logging already covers the AI
@@ -204,12 +238,13 @@ export async function analyzePublicPropertyAction(
   );
 
   // No `embedId` (the direct, un-embedded `/estimate` demo — see
-  // docs/decisions/0027) never resolves a real business at all: the AI
-  // analysis step is entirely business-agnostic already (`businessId`
-  // only ever feeds `runAnalysisFor`'s de-dup cache key, never pricing or
-  // any DB lookup — see `services/api/src/services/aiAnalysis.ts`), so
-  // there is nothing real to look up here in the first place.
-  let businessId: string;
+  // docs/decisions/0027) never resolves a real business at all: TallyVis
+  // V2 Phase 3's entitlement/usage enforcement in `runAnalysisFor`
+  // treats `undefined` here as "no real tenant to meter" and skips it
+  // entirely (see that function's own comment) — this demo path's only
+  // cost protection is the per-IP throttle above, not a per-business
+  // allowance, since there is no business to attach one to.
+  let businessId: string | undefined;
   if (embedId) {
     try {
       businessId = await requirePublicBusinessId(embedId);
@@ -228,8 +263,6 @@ export async function analyzePublicPropertyAction(
       logUnexpected("analyzePublicPropertyAction (business resolution)", err);
       return { ok: false, message: ESTIMATOR_NOT_CONFIGURED_MESSAGE };
     }
-  } else {
-    businessId = DEMO_ANALYSIS_KEY;
   }
 
   try {

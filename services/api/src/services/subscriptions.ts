@@ -1,8 +1,11 @@
 import {
   getPlan,
   isPlanId,
+  isBillingInterval,
+  priceCentsFor,
   getTrialDaysForNewSubscription,
   PROFESSIONAL_INSTALLATION_FEE,
+  type PlanId,
 } from "@tallyvis/config";
 import type { AuthSession } from "../auth/session";
 import type { Queryable } from "../db/pg/client";
@@ -11,6 +14,7 @@ import type { Subscription, SubscriptionStatus } from "../repositories/subscript
 import * as billingChargesRepo from "../repositories/billingCharges";
 import type { BillingCharge } from "../repositories/billingCharges";
 import { getBusinessById } from "../repositories/businesses";
+import { hasEmailAlreadyUsedTrial, recordTrialGrant } from "../repositories/trialGrants";
 import {
   createCheckoutSession as providerCreateCheckoutSession,
   createPortalSession as providerCreatePortalSession,
@@ -98,14 +102,9 @@ function checkoutIdempotencyKey(kind: "subscription" | "installation", businessI
  * docs/decisions/0018-stripe-v1-hardening.md.
  *
  * `subscriptions` deliberately has NO row for a business until it
- * actually starts a trial or subscribes — every business created before
- * this phase (and every one that hasn't been through onboarding yet) has
- * no subscription row at all. `hasProductAccess` below treats that as
- * "legacy/pre-billing access," not "locked out": Phase 14 introduces the
- * capability to gate on subscription state, it does not retroactively cut
- * off every business that predates it. Access decisions are computed here,
- * server-side, from stored state — never inferred from what a UI happens
- * to be showing.
+ * actually starts a trial or subscribes. Access decisions are computed
+ * here, server-side, from stored state — never inferred from what a UI
+ * happens to be showing.
  */
 
 export async function getSubscription(db: Queryable, session: AuthSession): Promise<Subscription | undefined> {
@@ -202,44 +201,63 @@ export function resolveEffectiveStatus(subscription: Subscription, now: number =
 }
 
 /**
- * The server-authoritative access gate. `undefined` (no subscription row
- * at all) is legacy access, not a lockout — see this file's own comment.
- * Once a subscription row exists, access requires an effective status of
- * "trialing" or "active." "active" also covers Stripe's own `past_due`
- * grace period (see `billingWebhooks.ts`'s status-mapping table) —
- * Stripe's Smart Retries are already attempting recovery, and revoking
- * access the moment a single payment attempt fails, ahead of a transient
- * webhook delay or before retries are exhausted, would lock out a
- * business over what's often a temporary card issue. Only a subscription
- * Stripe has fully given up on (`canceled`/`unpaid`/`incomplete_expired`)
- * or a locally-expired trial denies access.
+ * The pure subscription-status half of the access decision. Requires an
+ * effective status of "trialing" or "active" — "active" also covers
+ * Stripe's own `past_due` grace period (see `billingWebhooks.ts`'s
+ * status-mapping table): Stripe's Smart Retries are already attempting
+ * recovery, and revoking access the moment a single payment attempt
+ * fails, ahead of a transient webhook delay or before retries are
+ * exhausted, would lock out a business over what's often a temporary
+ * card issue.
+ *
+ * TallyVis V2 Phase 3 (2026-12) — `undefined` (no subscription row at
+ * all) now returns `false`, NOT `true`. This is a deliberate reversal of
+ * Phase 14's original "no row = legacy access" rule — see
+ * `services/api/src/services/entitlements.ts`'s own module comment for
+ * the full reasoning and the migration (0028) that makes this safe for
+ * every business that already existed under the old rule. Callers that
+ * need the FULL access decision (complimentary access, the new
+ * explicit-grandfather flag, usage limits) should use
+ * `entitlements.ts`'s `requireAccess`/`resolveEntitlementState` instead
+ * of calling this function directly — `services/quotes.ts`'s gate
+ * functions already do. This function remains exported, correct in
+ * isolation, and covered by its own tests for the narrower "given a
+ * subscription row, what does ITS status alone imply" question.
  */
 export function hasProductAccess(subscription: Subscription | undefined, now: number = Date.now()): boolean {
-  if (!subscription) return true;
+  if (!subscription) return false;
   const status = resolveEffectiveStatus(subscription, now);
   return status === "trialing" || status === "active";
 }
 
 /**
- * DB-only, no-card trial start — NOT reachable from the production
- * onboarding UI as of the Phase 14 Stripe V1 hardening pass (see
- * docs/decisions/0018-stripe-v1-hardening.md). Retained because it's
- * useful test/internal infrastructure (most of this file's own test suite
- * uses it to set up a trialing subscription without mocking Stripe), but
- * `PlanSelector` now only ever calls `createCheckoutSessionForPlan` below
- * — Stripe Checkout, card required, Stripe-owned trial clock, is the one
- * unambiguous production signup path. Do not wire this back into any
- * customer-facing "start trial" affordance; a real signup must never be
- * able to acquire product access without ever going through Stripe.
+ * DB-only, no-card trial start — called from an AUTHENTICATED session,
+ * for a business that's already signed up (e.g. explicitly re-selecting
+ * a plan from `/dashboard/onboarding`). Phase 14's Stripe V1 hardening
+ * pass (docs/decisions/0018) deliberately retired this from any
+ * customer-facing signup affordance, requiring Stripe Checkout (and a
+ * card) for every trial; TallyVis V2 Phase 3 (2026-12) REVERSES that
+ * decision at the owner's explicit direction — see
+ * `packages/config/src/trial.ts`'s own header comment. The actual
+ * automatic grant at signup now happens via
+ * `startTrialForNewBusiness` below, called from inside the signup
+ * transaction itself (`services/auth.ts`/`services/googleAuth.ts`),
+ * before any session exists — this function remains for the narrower
+ * "already-authenticated business wants to (re)select a plan" case, and
+ * for this file's own test suite.
  *
  * Idempotent with respect to the trial clock (hardening from a
  * post-launch audit): re-selecting a plan while already `trialing` or
  * `active` — including switching to a DIFFERENT plan mid-trial — only
  * changes `planId`, it never resets `trialStartedAt`/`trialEndsAt`. A
- * fresh 7-day window is only granted when there's no subscription row
+ * fresh trial window is only granted when there's no subscription row
  * yet, or the existing one is `canceled`/`expired`/`incomplete` (a
- * genuine (re)start). Without this, a business could indefinitely extend
- * a "free" trial by repeatedly clicking "Choose plan."
+ * genuine (re)start) — and even then, only if `trialUsedAt` isn't
+ * already set (see `isTrialEligible` below); this function does NOT
+ * re-check the `trial_grants` email ledger itself (that's `services/auth.ts`'s
+ * job, at the one real entry point a NEW trial-eligible email can ever
+ * appear), so a business re-selecting a plan after its trial already ran
+ * out correctly gets NO new trial, only a path straight to paid Checkout.
  */
 export async function startTrial(db: Queryable, session: AuthSession, planId: string): Promise<Subscription> {
   if (!isPlanId(planId)) {
@@ -248,9 +266,11 @@ export async function startTrial(db: Queryable, session: AuthSession, planId: st
 
   const existing = await subscriptionsRepo.getSubscriptionByBusinessId(db, session.businessId);
   const alreadyEntitled = existing && (existing.status === "trialing" || existing.status === "active");
+  const eligible = isTrialEligible(existing);
 
   const now = new Date();
   const trialEndsAt = new Date(now.getTime() + getTrialDaysForNewSubscription(now) * 24 * 60 * 60 * 1000);
+  const grantNewTrial = !alreadyEntitled && eligible;
 
   // Every field left out below is preserved as-is by `upsertSubscription`'s
   // COALESCE-based partial-patch update (see that function's own comment)
@@ -258,10 +278,57 @@ export async function startTrial(db: Queryable, session: AuthSession, planId: st
   // opinion about, like a previously-linked Stripe customer/subscription id.
   return subscriptionsRepo.upsertSubscription(db, session.businessId, {
     planId,
-    status: alreadyEntitled ? existing.status : "trialing",
-    trialStartedAt: alreadyEntitled ? existing.trialStartedAt : now.toISOString(),
-    trialEndsAt: alreadyEntitled ? existing.trialEndsAt : trialEndsAt.toISOString(),
+    status: alreadyEntitled ? existing.status : grantNewTrial ? "trialing" : (existing?.status ?? "incomplete"),
+    trialStartedAt: grantNewTrial ? now.toISOString() : existing?.trialStartedAt,
+    trialEndsAt: grantNewTrial ? trialEndsAt.toISOString() : existing?.trialEndsAt,
+    trialUsedAt: grantNewTrial ? now.toISOString() : undefined,
   });
+}
+
+/**
+ * The REAL production signup path for a new trial (TallyVis V2 Phase 3,
+ * 2026-12) — called from INSIDE the same database transaction that
+ * creates the business itself (`services/auth.ts`'s `signUp` and
+ * `services/googleAuth.ts`'s `createAccountFromGoogle`), so a business
+ * can never exist without also having its trial decision made
+ * atomically: either both commit together, or neither does. Takes a raw
+ * `businessId`/`email` rather than an `AuthSession` deliberately — no
+ * session exists yet at this point in signup.
+ *
+ * Eligibility is checked against the DELETION-RESISTANT `trial_grants`
+ * ledger (keyed by normalized email, see
+ * `repositories/trialGrants.ts`'s own comment for exactly why this
+ * exists and not just `subscriptions.trial_used_at`), not against
+ * `subscriptions` at all — a brand-new business has no subscription row
+ * yet regardless. An email that has already claimed a trial before
+ * (including via a now-deleted business) gets a real account created
+ * but NO trialing subscription row — under `entitlements.ts`'s
+ * `no_record` state, that business has no product access until it
+ * subscribes for real, which is the deliberate consequence here, not a
+ * bug.
+ *
+ * Defaults every new trial to the `"growth"` plan — the brief's own
+ * "primary recommended plan" — purely as what the business is TRIALING;
+ * it is free to choose any plan (or none) when/if it actually converts
+ * to paid, and nothing here creates any Stripe object or charges
+ * anything.
+ */
+export async function startTrialForNewBusiness(db: Queryable, businessId: string, email: string): Promise<void> {
+  const alreadyUsed = await hasEmailAlreadyUsedTrial(db, email);
+  if (alreadyUsed) return;
+
+  const now = new Date();
+  const trialEndsAt = new Date(now.getTime() + getTrialDaysForNewSubscription(now) * 24 * 60 * 60 * 1000);
+  const defaultTrialPlan: PlanId = "growth";
+
+  await subscriptionsRepo.upsertSubscription(db, businessId, {
+    planId: defaultTrialPlan,
+    status: "trialing",
+    trialStartedAt: now.toISOString(),
+    trialEndsAt: trialEndsAt.toISOString(),
+    trialUsedAt: now.toISOString(),
+  });
+  await recordTrialGrant(db, email, businessId);
 }
 
 export async function listBillingCharges(db: Queryable, session: AuthSession): Promise<BillingCharge[]> {
@@ -316,9 +383,11 @@ export async function createCheckoutSessionForPlan(
   session: AuthSession,
   planId: string,
   urls: { successUrl: string; cancelUrl: string },
+  interval: string = "month",
 ): Promise<{ url: string }> {
   const plan = getPlan(planId);
   if (!plan) throw new Error(`Unknown plan "${planId}".`);
+  if (!isBillingInterval(interval)) throw new Error(`Unknown billing interval "${interval}".`);
 
   // Registered synchronously, before the first `await` below — see this
   // file's own comment on `inFlightCheckouts` for why: `getBusinessById`
@@ -336,7 +405,7 @@ export async function createCheckoutSessionForPlan(
     const business = await getBusinessById(db, session.businessId);
     if (!business) throw new Error("Business not found.");
 
-    const priceId = resolveStripePriceId(plan.id);
+    const priceId = resolveStripePriceId(plan.id, interval);
     const existingBeforeReconcile = await subscriptionsRepo.getSubscriptionByBusinessId(db, session.businessId);
     // Self-heal a locally-"incomplete" row before deciding whether to
     // block or allow — otherwise a business whose webhook was merely
@@ -408,6 +477,15 @@ export async function createCheckoutSessionForPlan(
       // place eligibility is decided, so recording the consequence must
       // not depend on a webhook that could be delayed or lost.
       trialUsedAt: grantTrial ? now : undefined,
+      // Best-effort immediately, from what THIS checkout actually
+      // requested — real confirmation (and the source of truth once it
+      // lands) is `billingWebhooks.ts`'s `applyStripeSubscription` reading
+      // the real Price object straight off Stripe's own
+      // `customer.subscription.*` events, which will overwrite this once
+      // the webhook arrives. Written here too so MRR/plan-price display
+      // is correct even in the gap before that first webhook lands.
+      currentPriceCents: priceCentsFor(plan, interval),
+      billingInterval: interval,
     });
 
     return { url: result.url };

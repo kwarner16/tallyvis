@@ -13,9 +13,9 @@ import {
   SESSION_COOKIE_NAME,
 } from "@tallyvis/api";
 import type { PendingAcquisitionAttribution } from "@tallyvis/api";
-import { isPlanId } from "@tallyvis/config";
+import { isPlanId, isBillingInterval } from "@tallyvis/config";
 import { APP_URL, buildAdminBusinessUrl } from "./urls";
-import { INTENDED_PLAN_COOKIE_NAME } from "./constants";
+import { INTENDED_PLAN_COOKIE_NAME, INTENDED_INTERVAL_COOKIE_NAME } from "./constants";
 import { REFERRAL_COOKIE_NAME, decodeReferralCookieValue } from "./referralCookie";
 
 /**
@@ -99,6 +99,21 @@ export async function signUpAction(
         path: "/",
         maxAge: 60 * 60, // just long enough to reach the onboarding prompt this same session
       });
+
+      // Same carry-through as the plan cookie above, for the monthly/annual
+      // toggle chosen alongside it on the marketing site's pricing
+      // section — only set when a plan was also recognized, since an
+      // interval with no plan has nothing to preselect.
+      const interval = String(formData.get("interval") ?? "");
+      if (isBillingInterval(interval)) {
+        store.set(INTENDED_INTERVAL_COOKIE_NAME, interval, {
+          httpOnly: true,
+          secure: process.env.NODE_ENV === "production",
+          sameSite: "lax",
+          path: "/",
+          maxAge: 60 * 60,
+        });
+      }
     }
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not create your account." };

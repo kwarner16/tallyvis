@@ -18,6 +18,7 @@ const sampleBusiness = (overrides: Partial<Business> = {}): Business => ({
   publicEmbedId: "embed_abc",
   needsOnboarding: false,
   smsNotificationsEnabled: false,
+  legacyAccessGrandfathered: false,
   ...overrides,
 });
 

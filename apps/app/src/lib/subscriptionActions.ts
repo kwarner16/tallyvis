@@ -67,7 +67,7 @@ const GENERIC_PORTAL_ERROR = "Could not open your billing portal. Please try aga
  * working guard look like a mysterious failure.
  */
 const SAFE_MESSAGE_PATTERN =
-  /^(Unknown plan "|Installation has already been resolved|No billing account yet|You already have a subscription on file)/;
+  /^(Unknown plan "|Unknown billing interval "|Installation has already been resolved|No billing account yet|You already have a subscription on file)/;
 
 /**
  * DB-only, no-card trial start — NOT called by any production UI as of the
@@ -90,19 +90,33 @@ export async function startTrialAction(planId: string): Promise<ActionResult<Sub
 }
 
 /**
- * Creates a real Stripe Checkout session (mode: subscription, 7-day trial,
- * card required) and returns the URL to redirect to — the ONE production
- * onboarding path. Only succeeds when billing is actually configured
- * (`STRIPE_SECRET_KEY` and that plan's Price id both set); throws a plain,
- * safe-to-display message otherwise rather than a raw provider error.
+ * Creates a real Stripe Checkout session and returns the URL to redirect
+ * to. TallyVis V2 Phase 3 (2026-12): the real no-card trial now happens
+ * automatically at signup (`services/auth.ts`'s `signUp`/`googleAuth.ts`'s
+ * Google signup path — see `startTrialForNewBusiness`), so by the time a
+ * business reaches this action it has ALREADY either used that trial or
+ * not; `createCheckoutSessionForPlan` re-derives that itself
+ * (`isTrialEligible`) rather than trusting anything this action assumes.
+ * `interval` ("month" | "year") is re-validated server-side the same way
+ * `planId` always has been — never trusted just because the browser sent
+ * it a recognizable-looking value.
  */
-export async function createCheckoutSessionAction(planId: string): Promise<ActionResult<{ url: string }>> {
+export async function createCheckoutSessionAction(
+  planId: string,
+  interval: string = "month",
+): Promise<ActionResult<{ url: string }>> {
   const { db, session } = await requireContext();
   try {
-    const result = await createCheckoutSessionForPlan(db, session, planId, {
-      successUrl: `${APP_URL}/dashboard/billing?checkout=success`,
-      cancelUrl: `${APP_URL}/dashboard/billing?checkout=canceled`,
-    });
+    const result = await createCheckoutSessionForPlan(
+      db,
+      session,
+      planId,
+      {
+        successUrl: `${APP_URL}/dashboard/billing?checkout=success`,
+        cancelUrl: `${APP_URL}/dashboard/billing?checkout=canceled`,
+      },
+      interval,
+    );
     (await cookies()).delete(INTENDED_PLAN_COOKIE_NAME);
     return { ok: true, data: result };
   } catch (err) {

@@ -19,6 +19,7 @@ interface BusinessRow {
   sms_notifications_enabled: boolean;
   notification_phone: string | null;
   activated_at: string | null;
+  legacy_access_grandfathered: boolean;
 }
 
 function toBusiness(row: BusinessRow): Business {
@@ -38,6 +39,7 @@ function toBusiness(row: BusinessRow): Business {
     smsNotificationsEnabled: row.sms_notifications_enabled,
     notificationPhone: row.notification_phone ?? undefined,
     activatedAt: row.activated_at ?? undefined,
+    legacyAccessGrandfathered: row.legacy_access_grandfathered,
   };
 }
 
@@ -79,6 +81,11 @@ export async function createBusiness(db: Queryable, input: CreateBusinessInput):
     needsOnboarding,
     smsNotificationsEnabled: false,
     notificationPhone: undefined,
+    // New businesses are never grandfathered — the column's own DB
+    // DEFAULT FALSE already enforces this at the schema level; set here
+    // too purely because this in-memory object is constructed directly
+    // rather than read back from the row the INSERT above just wrote.
+    legacyAccessGrandfathered: false,
   };
 }
 
@@ -172,6 +179,38 @@ export async function markBusinessActivated(db: Queryable, id: string): Promise<
     new Date().toISOString(),
     id,
   ]);
+  const updated = await getBusinessById(db, id);
+  if (!updated) throw new Error(`Business "${id}" not found after update.`);
+  return updated;
+}
+
+/**
+ * TallyVis V2 Phase 3 (2026-12) — the explicit, auditable way to grant (or
+ * revoke) legacy/grandfathered product access for ONE business outside
+ * migration 0028's one-time backfill (every business that existed when
+ * that migration ran was already grandfathered automatically — see its
+ * own header comment). Mirrors `db/grantAdmin.ts`'s shape exactly: a
+ * founder-run script, never a dashboard feature, never reachable from any
+ * customer-facing request path — see that script and
+ * `db/grantLegacyAccess.ts`. `reason` is required on grant (never
+ * optional) specifically so this is never a silent, unexplained override —
+ * `services/entitlements.ts`'s `grandfathered` state has no other source
+ * of truth to cross-check it against.
+ */
+export async function setLegacyAccessGrandfathered(
+  db: Queryable,
+  id: string,
+  grandfathered: boolean,
+  reason?: string,
+): Promise<Business> {
+  await db.query(
+    `UPDATE businesses
+     SET legacy_access_grandfathered = $1,
+         legacy_access_grandfathered_reason = $2,
+         legacy_access_grandfathered_at = $3
+     WHERE id = $4`,
+    [grandfathered, grandfathered ? reason ?? null : null, grandfathered ? new Date().toISOString() : null, id],
+  );
   const updated = await getBusinessById(db, id);
   if (!updated) throw new Error(`Business "${id}" not found after update.`);
   return updated;

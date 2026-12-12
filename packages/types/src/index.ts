@@ -253,6 +253,23 @@ export interface Business {
    * not yet activated.
    */
   activatedAt?: string;
+  /**
+   * TallyVis V2 Phase 3 (subscription architecture, 2026-12) — the
+   * explicit, auditable override that closes the "no subscription row =
+   * unrestricted access" loophole (see
+   * services/api/src/services/entitlements.ts) WITHOUT silently revoking
+   * access from any business that already had it. The migration that
+   * introduced this column (0028) backfills it `true` for every row that
+   * existed at that moment — the migration itself IS the reconciliation,
+   * not a guess: every business that already worked under the old "no
+   * row = access" rule keeps working exactly as before. Every business
+   * created AFTER that migration defaults to `false` and must earn
+   * access through a real trial or subscription. Settable afterward only
+   * via the explicit `grant-legacy-access` CLI script (mirrors
+   * `grantAdmin.ts`'s own "rare, deliberate, auditable" shape) — never
+   * inferred, never set by any customer-facing action.
+   */
+  legacyAccessGrandfathered: boolean;
 }
 
 export type PropertyType = "single-family" | "townhouse" | "other";

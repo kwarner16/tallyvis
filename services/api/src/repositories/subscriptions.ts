@@ -62,6 +62,23 @@ export interface Subscription {
   lastWebhookEventId?: string;
   /** The most recently APPLIED Stripe webhook event's `created` (Unix seconds) — used to reject a late-arriving, OLDER, DISTINCT event from overwriting newer state. */
   lastWebhookEventCreatedAt?: number;
+  /**
+   * TallyVis V2 Phase 3 (2026-12) — the REAL current recurring price
+   * Stripe reports for this subscription (its `items.data[0].price.unit_amount`),
+   * captured whenever a real Stripe subscription object is processed
+   * (`buildSubscriptionPatchFromStripe`). Exists because
+   * `packages/config/src/plans.ts`'s `monthlyPriceCents` can change over
+   * time (the Phase 3 price change itself) while an EXISTING customer's
+   * actual Stripe subscription keeps billing at whatever price it was
+   * created with — `services/admin.ts`'s MRR calculation prefers this
+   * real, as-billed value over a config lookup specifically so it never
+   * misreports a pre-existing customer's revenue as the new, lower (or
+   * higher) config price. `undefined` for a trial-only row with no real
+   * Stripe subscription yet — never fabricated.
+   */
+  currentPriceCents?: number;
+  /** The interval `currentPriceCents` bills at ("month" | "year") — needed to normalize an annual price into a monthly-equivalent MRR figure. Same "only known once a real Stripe subscription exists" caveat as `currentPriceCents`. */
+  billingInterval?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -85,6 +102,8 @@ interface SubscriptionRow {
   cancel_at: string | null;
   last_webhook_event_id: string | null;
   last_webhook_event_created_at: number | null;
+  current_price_cents: number | null;
+  billing_interval: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -109,6 +128,8 @@ function toSubscription(row: SubscriptionRow): Subscription {
     cancelAt: row.cancel_at ?? undefined,
     lastWebhookEventId: row.last_webhook_event_id ?? undefined,
     lastWebhookEventCreatedAt: row.last_webhook_event_created_at ?? undefined,
+    currentPriceCents: row.current_price_cents ?? undefined,
+    billingInterval: row.billing_interval ?? undefined,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -164,6 +185,9 @@ export interface UpsertSubscriptionInput {
   cancelAt?: string;
   lastWebhookEventId?: string;
   lastWebhookEventCreatedAt?: number;
+  /** See `Subscription.currentPriceCents`'s own comment. COALESCE-preserve like every other Stripe-sourced field here. */
+  currentPriceCents?: number;
+  billingInterval?: string;
 }
 
 /**
@@ -214,7 +238,9 @@ export async function upsertSubscription(
          last_webhook_event_id = COALESCE($14, last_webhook_event_id),
          last_webhook_event_created_at = COALESCE($15, last_webhook_event_created_at),
          updated_at = $16,
-         provider_status = COALESCE($19, provider_status)
+         provider_status = COALESCE($19, provider_status),
+         current_price_cents = COALESCE($20, current_price_cents),
+         billing_interval = COALESCE($21, billing_interval)
        WHERE business_id = $17`,
       [
         input.planId,
@@ -236,6 +262,8 @@ export async function upsertSubscription(
         businessId,
         input.clearCanceledAt ?? false,
         input.providerStatus ?? null,
+        input.currentPriceCents ?? null,
+        input.billingInterval ?? null,
       ],
     );
   } else {
@@ -245,8 +273,9 @@ export async function upsertSubscription(
          current_period_start, current_period_end, billing_customer_id,
          provider_subscription_id, provider_checkout_session_id, canceled_at,
          cancel_at_period_end, cancel_at,
-         last_webhook_event_id, last_webhook_event_created_at, created_at, updated_at, provider_status
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)`,
+         last_webhook_event_id, last_webhook_event_created_at, created_at, updated_at, provider_status,
+         current_price_cents, billing_interval
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
       [
         makeId("subscription"),
         businessId,
@@ -268,6 +297,8 @@ export async function upsertSubscription(
         now,
         now,
         input.providerStatus ?? null,
+        input.currentPriceCents ?? null,
+        input.billingInterval ?? null,
       ],
     );
   }

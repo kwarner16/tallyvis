@@ -581,14 +581,14 @@ describe("handleStripeWebhook — scheduled cancellation (Customer Portal 'cance
 
 describe("handleStripeWebhook — plan switching (Customer Portal-driven price change)", () => {
   beforeEach(() => {
-    process.env.STRIPE_PRICE_STARTER = "price_test_starter";
-    process.env.STRIPE_PRICE_GROWTH = "price_test_growth";
-    process.env.STRIPE_PRICE_PRO = "price_test_pro";
+    process.env.STRIPE_PRICE_STARTER_MONTHLY = "price_test_starter";
+    process.env.STRIPE_PRICE_GROWTH_MONTHLY = "price_test_growth";
+    process.env.STRIPE_PRICE_PRO_MONTHLY = "price_test_pro";
   });
   afterEach(() => {
-    delete process.env.STRIPE_PRICE_STARTER;
-    delete process.env.STRIPE_PRICE_GROWTH;
-    delete process.env.STRIPE_PRICE_PRO;
+    delete process.env.STRIPE_PRICE_STARTER_MONTHLY;
+    delete process.env.STRIPE_PRICE_GROWTH_MONTHLY;
+    delete process.env.STRIPE_PRICE_PRO_MONTHLY;
   });
 
   it("Growth -> Pro: a subscription.updated event with the new Price id resolves and updates planId", async () => {

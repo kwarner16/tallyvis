@@ -114,6 +114,8 @@ export interface PublicBusinessSummary {
   /** Phase 14 branding (see docs/decisions/0016-onboarding-billing-embed.md) — optional, presentation only, never a substitute for the excluded fields (email, id, createdAt) this summary deliberately still leaves out. */
   logoUrl?: string;
   brandColor?: string;
+  /** TallyVis V2 Phase 3 (2026-12) — only ever set by `business.ts`'s `resolvePublicBusinessSummary` (the `/estimate/*` embed path); `/quote/[token]`'s own construction of this same shared type never sets it (that page has no "Powered by Tallyvis" footer to gate), so it's `undefined` there, correctly treated as `false`. */
+  removesTallyvisBranding?: boolean;
 }
 
 export interface PublicQuoteView {

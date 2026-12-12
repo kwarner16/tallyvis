@@ -1,45 +1,52 @@
 /**
- * The single authoritative trial-length policy for new subscriptions.
+ * TallyVis V2 Phase 3 (subscription architecture, 2026-12) — the single
+ * authoritative trial policy. REPLACES Phase 14's calendar-based
+ * promotion (30 days through a fixed end date, 7 days after) with a
+ * PERMANENT 30-day trial for every new, eligible business — no
+ * expiration date, no promo window, no credit card. Every trial-length
+ * decision point and every piece of trial-terms copy reads from here;
+ * nowhere else in the repo should hard-code "30."
  *
- * Kyle is running a promotional 30-day trial (instead of the normal 7-day
- * trial) for every subscription that starts through December 31, 2026, to
- * support the initial sales push. This is the one place that promotion is
- * defined — nowhere else in the repo should hard-code "30" or a 2026/2027
- * date; every trial-length decision point and every piece of copy that
- * states a trial length reads it from here (see
- * `getTrialDaysForNewSubscription` below).
- *
- * `promoEndsAtUtc` is an *exclusive* upper bound: a subscription started at
- * any instant strictly before this timestamp qualifies for the promo, so a
- * subscription started on December 31, 2026 at 23:59:59.999 UTC still gets
- * 30 days, and one started at 2027-01-01T00:00:00.000Z or later gets the
- * normal `defaultTrialDays`. Comparisons are deliberately UTC-based (not
- * server-local time) so the boundary is unambiguous regardless of where the
- * app is deployed.
- *
- * This only affects the trial length passed to Stripe when a *new* Checkout
- * session is created (see `services/api/src/services/subscriptions.ts`'s
- * `createCheckoutSessionForPlan`). Stripe locks in `trial_end` at that
- * moment, so changing this policy — including manually shortening the
- * promotion before December 31, 2026 by editing `promoEndsAtUtc` — never
- * retroactively mutates an already-created subscription.
+ * This is an APPLICATION-managed trial (`services/api`'s
+ * `startTrialForNewBusiness`, called automatically inside the signup
+ * transaction — see services/auth.ts/services/googleAuth.ts), not a
+ * Stripe-Checkout-owned one: a business is granted real product access
+ * the moment it signs up, with no Stripe Customer, no Checkout Session,
+ * and no payment method on file. Stripe only enters the picture later,
+ * if and when the business explicitly chooses to subscribe — see
+ * docs/decisions/0016 and the Phase 3 ADR for the architecture this
+ * supersedes (Phase 14 Stripe V1 hardening retired the no-card path
+ * specifically to force a card at the START of a trial; Phase 3
+ * deliberately reverses that decision at the owner's explicit
+ * direction, replacing the card-gate with the application-level
+ * anti-abuse measures `trial_grants`/`trial_used_at` implement instead
+ * — see services/api/src/repositories/trialGrants.ts).
  */
-export const TRIAL_POLICY = {
-  promoTrialDays: 30,
-  promoEndsAtUtc: "2027-01-01T00:00:00.000Z",
-  defaultTrialDays: 7,
-} as const;
-
-/** The normal, non-promotional trial length — what every subscription gets once the promotion above has ended. */
-export const TRIAL_DAYS = TRIAL_POLICY.defaultTrialDays;
+export const TRIAL_DAYS = 30;
 
 /**
- * The trial length (in days) a new subscription started at `now` should
- * receive. Pass an explicit `now` in tests to exercise both sides of the
- * promotion boundary; production call sites should omit it.
+ * The trial's bounded AI-estimate allowance — deliberately SEPARATE from
+ * (and smaller than) any paid plan's `aiEstimatesPerMonth` (plans.ts):
+ * this is a one-time ceiling across the ENTIRE 30-day trial, not a
+ * monthly allowance, and exists specifically to bound acquisition cost
+ * for a trial that requires no payment method at all. See
+ * services/api/src/services/entitlements.ts for where this is enforced.
  */
-export function getTrialDaysForNewSubscription(now: Date = new Date()): number {
-  return now.getTime() < Date.parse(TRIAL_POLICY.promoEndsAtUtc)
-    ? TRIAL_POLICY.promoTrialDays
-    : TRIAL_POLICY.defaultTrialDays;
+export const TRIAL_MAX_AI_ESTIMATES = 50;
+
+/** How many industries a trialing (not-yet-paying) business may have active — see entitlements.ts. */
+export const TRIAL_MAX_INDUSTRIES = 1;
+
+/**
+ * The trial length (in days) a new business should receive. Kept as a
+ * function (not a bare constant re-export) purely for call-site
+ * compatibility with every existing consumer
+ * (`getTrialDaysForNewSubscription()` — apps/web's Pricing/Faq, apps/app's
+ * onboarding page/PlanSelector, services/api's subscriptions.ts) — the
+ * `now` parameter is accepted but intentionally unused now that the
+ * length is a flat constant; kept so no caller needs to change its own
+ * call shape when the promotional-calendar logic was removed.
+ */
+export function getTrialDaysForNewSubscription(_now: Date = new Date()): number {
+  return TRIAL_DAYS;
 }

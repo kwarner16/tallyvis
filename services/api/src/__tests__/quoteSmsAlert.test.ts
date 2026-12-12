@@ -264,6 +264,7 @@ describe("sendNewQuoteSmsAlert — direct unit coverage of the gating logic", ()
       publicEmbedId: "embed_1",
       needsOnboarding: false,
       smsNotificationsEnabled: false,
+      legacyAccessGrandfathered: false,
       ...overrides,
     };
   }

@@ -5,11 +5,20 @@ export {
   PROFESSIONAL_INSTALLATION_FEE,
   getPlan,
   isPlanId,
+  isBillingInterval,
+  priceCentsFor,
   type Plan,
   type PlanId,
+  type BillingInterval,
+  type PlanEntitlements,
 } from "./plans";
 
-export { TRIAL_POLICY, TRIAL_DAYS, getTrialDaysForNewSubscription } from "./trial";
+export {
+  TRIAL_DAYS,
+  TRIAL_MAX_AI_ESTIMATES,
+  TRIAL_MAX_INDUSTRIES,
+  getTrialDaysForNewSubscription,
+} from "./trial";
 
 export { CREATOR_PROGRAM_POLICY, formatBasisPointsAsPercent } from "./creatorProgram";
 

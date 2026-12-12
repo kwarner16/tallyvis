@@ -71,8 +71,21 @@ function useReportHeightToParent(): React.RefObject<HTMLDivElement | null> {
  * must only ever apply to an ACTUAL embed (`embedId` genuinely set); the
  * standalone estimator always gets Tallyvis's own default theme.
  */
-function useEstimatorBrandTheme(embedId: string | null): CSSProperties | undefined {
+/**
+ * `removesTallyvisBranding` (TallyVis V2 Phase 3, 2026-12) rides the same
+ * fetch as the brand color above — one request, not two — and gates
+ * `PoweredByTallyvis` below. Resolved server-side
+ * (`resolvePublicBusinessSummary`'s own entitlement lookup), never
+ * decided here: this hook only reads what the server already decided.
+ * Defaults to `false` (show the footer) on a failed/pending fetch —
+ * absent a confirmed Growth/Pro entitlement, Tallyvis's own branding is
+ * the safe default, same direction of failure as every other entitlement
+ * check in this codebase (fail closed, never silently grant a paid
+ * feature).
+ */
+function useEstimatorBrandTheme(embedId: string | null): { brandStyle: CSSProperties | undefined; removesTallyvisBranding: boolean } {
   const [brandColor, setBrandColor] = useState<string | null>(null);
+  const [removesTallyvisBranding, setRemovesTallyvisBranding] = useState(false);
 
   useEffect(() => {
     if (!embedId) return;
@@ -81,7 +94,10 @@ function useEstimatorBrandTheme(embedId: string | null): CSSProperties | undefin
       // A failed resolution is left to whichever step actually needs the
       // business (analyze, create-quote, ...) to show a real, actionable
       // error — this hook only ever affects cosmetic theming.
-      if (!cancelled && result.ok) setBrandColor(result.data.brandColor ?? null);
+      if (!cancelled && result.ok) {
+        setBrandColor(result.data.brandColor ?? null);
+        setRemovesTallyvisBranding(result.data.removesTallyvisBranding ?? false);
+      }
     });
     return () => {
       cancelled = true;
@@ -93,7 +109,10 @@ function useEstimatorBrandTheme(embedId: string | null): CSSProperties | undefin
   // `embedId` (not `brandColor`) is the single source of truth for
   // whether ANY tenant branding should apply at all.
   const theme = embedId ? deriveEstimatorTheme(brandColor) : null;
-  return theme ? (theme as CSSProperties) : undefined;
+  return {
+    brandStyle: theme ? (theme as CSSProperties) : undefined,
+    removesTallyvisBranding: embedId ? removesTallyvisBranding : false,
+  };
 }
 
 /** Shared chrome for every /estimate/* step: wordmark + progress indicator. */
@@ -102,7 +121,7 @@ export function StepShell({ children }: StepShellProps) {
   const { embedId, embedBlocked } = useEstimator();
   const currentIndex = STEPS.findIndex((step) => pathname?.startsWith(step.href));
   const rootRef = useReportHeightToParent();
-  const brandStyle = useEstimatorBrandTheme(embedId);
+  const { brandStyle, removesTallyvisBranding } = useEstimatorBrandTheme(embedId);
 
   // 2026-09 "lost tenant identity" incident (docs/decisions/0026): the
   // single choke point for every /estimate/* step (StepShell wraps all of
@@ -171,7 +190,7 @@ export function StepShell({ children }: StepShellProps) {
 
       <main className="flex-1">{children}</main>
 
-      <PoweredByTallyvis embedded={Boolean(embedId)} />
+      {removesTallyvisBranding ? null : <PoweredByTallyvis embedded={Boolean(embedId)} />}
     </div>
   );
 }

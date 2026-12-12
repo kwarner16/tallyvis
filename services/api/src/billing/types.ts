@@ -72,7 +72,18 @@ export interface StripeSubscriptionObject {
   trial_end?: number | null;
   cancel_at_period_end?: boolean;
   cancel_at?: number | null;
-  items?: { data?: Array<{ price?: { id?: string } }> };
+  /**
+   * `unit_amount`/`recurring.interval` (TallyVis V2 Phase 3, 2026-12) are
+   * read directly off Stripe's own Price object into `subscriptions.
+   * current_price_cents`/`billing_interval` — the real, as-billed amount
+   * and cadence, not re-derived from matching this id back to
+   * `@tallyvis/config`'s `PLANS`. This is what keeps MRR reporting correct
+   * for a customer on an OLD price after `PLANS`' own prices change (see
+   * `services/admin.ts`'s `calculateMrrBreakdown`) — the config lookup is
+   * only ever the FALLBACK for a trial-only row with no real Stripe price
+   * yet.
+   */
+  items?: { data?: Array<{ price?: { id?: string; unit_amount?: number | null; recurring?: { interval?: string } | null } }> };
   metadata?: { businessId?: string };
 }
 

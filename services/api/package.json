@@ -13,6 +13,7 @@
     "seed": "tsx src/db/seed.ts",
     "waive-installation": "tsx src/db/waiveInstallation.ts",
     "grant-admin": "tsx src/db/grantAdmin.ts",
+    "grant-legacy-access": "tsx src/db/grantLegacyAccess.ts",
     "reconcile-provider-status": "tsx src/db/reconcileProviderStatus.ts",
     "growth:process-jobs": "tsx src/db/processGrowthJobs.ts"
   },

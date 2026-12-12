@@ -1,5 +1,6 @@
 "use client";
 
+import { getTrialDaysForNewSubscription } from "@tallyvis/config";
 import { Container, buttonVariants } from "@tallyvis/ui";
 import { Logo } from "./Logo";
 import { Reveal } from "./Reveal";
@@ -13,10 +14,15 @@ import { SIGNUP_URL } from "@/lib/urls";
  * its own) so the value proposition and primary CTA stay within a
  * reasonable first viewport.
  *
- * Trial terms are NOT advertised here (brief: "Do not advertise
- * unimplemented trial terms") — same reasoning as the Phase 2 Hero's own
- * omission, still accurate: the real signup path requires a card.
+ * TallyVis V2 Phase 3 (2026-12): the trial-terms line below was withheld
+ * through Phase 2/2.1 (brief: "Do not advertise unimplemented trial
+ * terms") because the real signup path required a card. It's restored
+ * here now that it's genuinely true: `services/auth.ts`'s `signUp`/
+ * `services/googleAuth.ts`'s Google signup path grant a real, no-card
+ * 30-day trial automatically (`startTrialForNewBusiness`) — no Stripe
+ * Checkout, no card, in the signup flow itself.
  */
+const trialDays = getTrialDaysForNewSubscription();
 function handleExploreClick(event: React.MouseEvent<HTMLAnchorElement>) {
   event.preventDefault();
   const target = document.getElementById("live-estimating");
@@ -54,6 +60,9 @@ export function IntroducingTallyvis() {
               Explore TallyVis
             </a>
           </div>
+          <p className="text-sm font-medium text-ink-soft">
+            {trialDays} days free · No credit card · No contracts
+          </p>
         </Reveal>
       </Container>
     </section>

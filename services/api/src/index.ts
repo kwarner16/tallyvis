@@ -203,6 +203,19 @@ export { isWebhookConfigured } from "./billing";
 
 export { deleteAccount, AccountDeletionError } from "./services/accountDeletion";
 
+// TallyVis V2 Phase 3 (2026-12) — centralized entitlement/usage authority.
+// See `services/entitlements.ts`'s own module comment for the full state
+// machine; `apps/app` reads ONLY through these, never re-deriving access.
+export {
+  resolveEntitlementState,
+  hasAccessForState,
+  hasBrandingRemovalEntitlement,
+  getEntitlementStateForSession,
+  getAiUsageSummaryForSession,
+  EntitlementError,
+  type EntitlementState,
+} from "./services/entitlements";
+
 export {
   generateRandomToken,
   generatePkcePair,

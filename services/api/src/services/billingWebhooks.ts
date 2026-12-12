@@ -67,6 +67,10 @@ export interface SubscriptionPatchFromStripe {
   clearCanceledAt: boolean;
   cancelAtPeriodEnd?: boolean;
   cancelAt?: string;
+  /** Real, as-billed cents straight off Stripe's own Price object — see `billing/types.ts`'s `StripeSubscriptionObject.items` comment for why this is never re-derived from `@tallyvis/config`. `undefined` when the payload has no price line (shouldn't happen for a real subscription, but a hand-built test payload may omit it) — COALESCE-preserves whatever was already stored. */
+  currentPriceCents?: number;
+  /** Stripe's own `"month"`/`"year"` — same undefined-preserves rule as `currentPriceCents` above. */
+  billingInterval?: string;
 }
 
 export function buildSubscriptionPatchFromStripe(
@@ -81,8 +85,10 @@ export function buildSubscriptionPatchFromStripe(
   // upgrade/downgrade, not just after a Tallyvis-initiated Checkout. An
   // unrecognized price (foreign data, or this environment's config
   // doesn't have it) leaves the existing planId untouched.
-  const newPriceId = stripeSub.items?.data?.[0]?.price?.id;
-  const resolvedPlanId = newPriceId ? resolvePlanIdFromPriceId(newPriceId) : undefined;
+  const newPrice = stripeSub.items?.data?.[0]?.price;
+  const resolvedPlanId = newPrice?.id ? resolvePlanIdFromPriceId(newPrice.id) : undefined;
+  const currentPriceCents = typeof newPrice?.unit_amount === "number" ? newPrice.unit_amount : undefined;
+  const billingInterval = newPrice?.recurring?.interval;
 
   // `.deleted` means the subscription has ACTUALLY ended — that supersedes
   // any "scheduled to cancel" state regardless of what this particular
@@ -138,6 +144,8 @@ export function buildSubscriptionPatchFromStripe(
     clearCanceledAt,
     cancelAtPeriodEnd,
     cancelAt,
+    currentPriceCents,
+    billingInterval,
   };
 }
 
@@ -223,6 +231,8 @@ async function applyStripeSubscription(db: Queryable, event: StripeEvent, forced
     clearCanceledAt: patch.clearCanceledAt,
     cancelAtPeriodEnd: patch.cancelAtPeriodEnd,
     cancelAt: patch.cancelAt,
+    currentPriceCents: patch.currentPriceCents,
+    billingInterval: patch.billingInterval,
     lastWebhookEventId: event.id,
     lastWebhookEventCreatedAt: event.created,
   });

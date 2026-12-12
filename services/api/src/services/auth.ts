@@ -17,6 +17,7 @@ import { notifyAdminOfNewSignup } from "./adminNotifications";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
 import { attributeAcquisition, type PendingAcquisitionAttribution } from "./acquisitionAttribution";
 import { attributeGrowthLeadOnBusinessSignup } from "./growthAttribution";
+import { startTrialForNewBusiness } from "./subscriptions";
 import type { Business } from "@tallyvis/types";
 
 const EMAIL_PATTERN = /\S+@\S+\.\S+/;
@@ -88,6 +89,11 @@ export async function signUp(
       const business = await createBusiness(tx, { name: input.businessName.trim(), email });
       createdBusiness = business;
       await createInitialPricingConfiguration(tx, business.id, windowCleaningDefaultPricingRules);
+      // TallyVis V2 Phase 3 (2026-12) — every new business gets a real,
+      // no-card trial automatically, inside the SAME transaction that
+      // creates it (see `startTrialForNewBusiness`'s own comment for why:
+      // atomicity, and why eligibility is keyed on email, not business id).
+      await startTrialForNewBusiness(tx, business.id, email);
       const user = await createUser(tx, business.id, email, passwordHash);
       const token = await createSession(tx, user.id, business.id);
       return { session: { userId: user.id, businessId: business.id }, token };

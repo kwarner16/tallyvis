@@ -1,4 +1,4 @@
-import { PLANS, PROFESSIONAL_INSTALLATION_FEE, type PlanId } from "@tallyvis/config";
+import { PLANS, PROFESSIONAL_INSTALLATION_FEE, type PlanId, type BillingInterval } from "@tallyvis/config";
 import { createStripeProvider } from "./providers/stripe";
 import {
   BillingProviderError,
@@ -92,12 +92,20 @@ export function isWebhookConfigured(): boolean {
  * `BillingProviderError` as an unconfigured secret key: an unpriced plan is
  * exactly as unusable as a provider with no credentials.
  */
-export function resolveStripePriceId(planId: PlanId): string {
+/**
+ * `interval` (TallyVis V2 Phase 3) selects which of the plan's two env
+ * vars to resolve — `stripePriceEnvVar` (monthly) or
+ * `stripeAnnualPriceEnvVar` (annual, 2 months free — see
+ * `@tallyvis/config`'s `plans.ts`). Defaults to monthly so every existing
+ * call site (pre-Phase-3, monthly-only) keeps working unchanged.
+ */
+export function resolveStripePriceId(planId: PlanId, interval: BillingInterval = "month"): string {
   const plan = PLANS.find((p) => p.id === planId);
   if (!plan) throw new Error(`Unknown plan "${planId}".`);
-  const priceId = process.env[plan.stripePriceEnvVar];
+  const envVar = interval === "year" ? plan.stripeAnnualPriceEnvVar : plan.stripePriceEnvVar;
+  const priceId = process.env[envVar];
   if (!priceId) {
-    console.error(`Billing provider not configured: ${plan.stripePriceEnvVar} is unset.`);
+    console.error(`Billing provider not configured: ${envVar} is unset.`);
     throw new BillingProviderError(
       "Billing isn't configured yet. Please contact the Tallyvis team.",
       "not-configured",
@@ -129,5 +137,7 @@ export function resolveInstallationPriceId(): string {
  * existing planId untouched rather than corrupt it in that case.
  */
 export function resolvePlanIdFromPriceId(priceId: string): PlanId | undefined {
-  return PLANS.find((plan) => process.env[plan.stripePriceEnvVar] === priceId)?.id;
+  return PLANS.find(
+    (plan) => process.env[plan.stripePriceEnvVar] === priceId || process.env[plan.stripeAnnualPriceEnvVar] === priceId,
+  )?.id;
 }

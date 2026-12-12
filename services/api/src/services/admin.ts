@@ -94,15 +94,22 @@ export interface MrrBreakdown {
  *     instead of `activeMrrCents` — it is real recurring revenue TallyVis
  *     is owed, but not currently clean/collected, so it is never silently
  *     folded into the headline "active" MRR figure.
- *   - The authoritative price is `@tallyvis/config`'s `PLANS` (the same
- *     single source of truth the checkout flow itself reads to create the
- *     Stripe Price) — not a value stored on the subscription row, since
- *     none exists; `subscriptions.plan_id` only ever stores which plan,
- *     never its price. This is the most reliable synchronized value
- *     available: Stripe's own invoice/subscription amount is NOT persisted
- *     anywhere in this schema, and there is no evidence the two would ever
- *     disagree for a plan-based subscription (no per-business custom
- *     pricing exists).
+ *   - TallyVis V2 Phase 3 (2026-12): the authoritative price is now the
+ *     REAL, as-billed `subscriptions.current_price_cents`/
+ *     `billing_interval`, captured straight off Stripe's own Price
+ *     object by `billingWebhooks.ts`'s `applyStripeSubscription`, never
+ *     `@tallyvis/config`'s `PLANS` monthly price — which is now WRONG
+ *     for this purpose the moment `PLANS`' own prices change: a business
+ *     still paying the pre-Phase-3 $69/$159/$299 (or any other
+ *     grandfathered/custom amount) would be misreported at the new
+ *     $29/$59/$99 figures if this read config instead of the row's own
+ *     stored amount. An annual subscription's stored amount is
+ *     normalized to its monthly equivalent (divided by 12) so monthly
+ *     and annual customers contribute comparably, as "Monthly Recurring
+ *     Revenue" requires. `@tallyvis/config`'s `PLANS` is now only the
+ *     FALLBACK, for a row with no real Stripe price captured yet (e.g.
+ *     a trial-only subscription, or a gap before the first webhook
+ *     lands) — see `resolveMonthlyPriceCents` below.
  *   - One-time charges (`billing_charges` — the $299 installation fee) are
  *     a completely separate table this function never reads, so they can
  *     never be counted as recurring revenue.
@@ -110,14 +117,41 @@ export interface MrrBreakdown {
  *     `UNIQUE(business_id)` constraint, so there is no double-counting risk
  *     to guard against here.
  */
+/**
+ * Monthly-equivalent price for one subscription row, preferring the
+ * REAL stored Stripe amount over config (see `calculateMrrBreakdown`'s
+ * own doc comment for why). An annual `billing_interval` is divided by
+ * 12; `undefined`/unknown intervals are treated as monthly, matching
+ * every row written before this phase (which has none) and any
+ * hand-built test fixture that omits it.
+ */
+function resolveMonthlyPriceCents(subscription: {
+  planId: string;
+  currentPriceCents?: number;
+  billingInterval?: string;
+}): number {
+  if (typeof subscription.currentPriceCents === "number") {
+    return subscription.billingInterval === "year"
+      ? Math.round(subscription.currentPriceCents / 12)
+      : subscription.currentPriceCents;
+  }
+  return getPlan(subscription.planId)?.monthlyPriceCents ?? 0;
+}
+
 export function calculateMrrBreakdown(
-  subscriptions: { status: SubscriptionStatus; planId: string; providerStatus?: string }[],
+  subscriptions: {
+    status: SubscriptionStatus;
+    planId: string;
+    providerStatus?: string;
+    currentPriceCents?: number;
+    billingInterval?: string;
+  }[],
 ): MrrBreakdown {
   let activeMrrCents = 0;
   let pastDueMrrCents = 0;
   for (const subscription of subscriptions) {
     if (subscription.status !== "active") continue;
-    const priceCents = getPlan(subscription.planId)?.monthlyPriceCents ?? 0;
+    const priceCents = resolveMonthlyPriceCents(subscription);
     if (isSubscriptionPastDue(subscription)) {
       pastDueMrrCents += priceCents;
     } else {

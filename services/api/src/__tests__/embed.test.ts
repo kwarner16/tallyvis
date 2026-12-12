@@ -85,6 +85,10 @@ describe("resolvePublicBusinessSummary — over-exposure regression (same bug cl
       phone: businessA.phone,
       logoUrl: businessA.logoUrl,
       brandColor: businessA.brandColor,
+      // No subscription row at all for this freshly-created test business
+      // — TallyVis V2 Phase 3's `no_record` entitlement state, which never
+      // grants branding removal.
+      removesTallyvisBranding: false,
     });
     expect(summary).not.toHaveProperty("email");
     expect(summary).not.toHaveProperty("id");

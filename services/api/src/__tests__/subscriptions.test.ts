@@ -332,22 +332,22 @@ describe("business isolation", () => {
 
 describe("createCheckoutSessionForPlan", () => {
   beforeEach(() => {
-    process.env.STRIPE_PRICE_STARTER = "price_test_starter";
-    process.env.STRIPE_PRICE_GROWTH = "price_test_growth";
-    process.env.STRIPE_PRICE_PRO = "price_test_pro";
+    process.env.STRIPE_PRICE_STARTER_MONTHLY = "price_test_starter";
+    process.env.STRIPE_PRICE_GROWTH_MONTHLY = "price_test_growth";
+    process.env.STRIPE_PRICE_PRO_MONTHLY = "price_test_pro";
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.STRIPE_SECRET_KEY;
-    delete process.env.STRIPE_PRICE_STARTER;
-    delete process.env.STRIPE_PRICE_GROWTH;
-    delete process.env.STRIPE_PRICE_PRO;
+    delete process.env.STRIPE_PRICE_STARTER_MONTHLY;
+    delete process.env.STRIPE_PRICE_GROWTH_MONTHLY;
+    delete process.env.STRIPE_PRICE_PRO_MONTHLY;
   });
 
   it("throws a categorized, safe 'not-configured' error when no Price id is configured for the plan — never an opaque failure", async () => {
     const { db, session } = await setUp();
-    delete process.env.STRIPE_PRICE_GROWTH;
+    delete process.env.STRIPE_PRICE_GROWTH_MONTHLY;
 
     const { BillingProviderError } = await import("../billing");
     try {
@@ -362,7 +362,7 @@ describe("createCheckoutSessionForPlan", () => {
       expect((err as InstanceType<typeof BillingProviderError>).message).toBe(
         "Billing isn't configured yet. Please contact the Tallyvis team.",
       );
-      expect((err as InstanceType<typeof BillingProviderError>).message).not.toContain("STRIPE_PRICE_GROWTH");
+      expect((err as InstanceType<typeof BillingProviderError>).message).not.toContain("STRIPE_PRICE_GROWTH_MONTHLY");
     }
   });
 
@@ -789,17 +789,17 @@ describe("trial eligibility — one free trial per business, ever", () => {
   }
 
   beforeEach(() => {
-    process.env.STRIPE_PRICE_STARTER = "price_test_starter";
-    process.env.STRIPE_PRICE_GROWTH = "price_test_growth";
-    process.env.STRIPE_PRICE_PRO = "price_test_pro";
+    process.env.STRIPE_PRICE_STARTER_MONTHLY = "price_test_starter";
+    process.env.STRIPE_PRICE_GROWTH_MONTHLY = "price_test_growth";
+    process.env.STRIPE_PRICE_PRO_MONTHLY = "price_test_pro";
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     delete process.env.STRIPE_SECRET_KEY;
-    delete process.env.STRIPE_PRICE_STARTER;
-    delete process.env.STRIPE_PRICE_GROWTH;
-    delete process.env.STRIPE_PRICE_PRO;
+    delete process.env.STRIPE_PRICE_STARTER_MONTHLY;
+    delete process.env.STRIPE_PRICE_GROWTH_MONTHLY;
+    delete process.env.STRIPE_PRICE_PRO_MONTHLY;
   });
 
   it("1. a brand-new business is trial-eligible and is granted the trial on its first checkout", async () => {

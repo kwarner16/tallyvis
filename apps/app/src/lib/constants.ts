@@ -8,6 +8,9 @@
 /** Carries a plan chosen on the marketing site through signup, for the dashboard onboarding prompt to preselect once — set by `signUpAction`, read and cleared by `/dashboard/onboarding`. */
 export const INTENDED_PLAN_COOKIE_NAME = "tallyvis_intended_plan";
 
+/** TallyVis V2 Phase 3 — same carry-through as `INTENDED_PLAN_COOKIE_NAME` above, for the monthly/annual toggle chosen alongside a plan on the marketing site's pricing section. */
+export const INTENDED_INTERVAL_COOKIE_NAME = "tallyvis_intended_interval";
+
 /**
  * Google OAuth/OIDC transient cookies — see
  * docs/decisions/0019-account-settings-and-google-auth.md. Set by

@@ -27,6 +27,8 @@ const CATEGORY_MESSAGES: Record<AiErrorCategory, string> = {
   "too-many-images": "Too many photos were sent for analysis.",
   "image-too-large": "One of these photos is too large to analyze.",
   "invalid-image": "One of these files isn't a photo Tallyvis can analyze.",
+  "usage-limit": "This business has reached its AI-estimate limit for this period. Manual estimating is still available.",
+  "no-access": "Your TallyVis trial or subscription has ended. Reactivate your plan to use AI analysis.",
   unknown: "Something went wrong while analyzing these photos.",
 };
 

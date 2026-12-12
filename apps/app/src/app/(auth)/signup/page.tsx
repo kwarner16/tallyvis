@@ -3,7 +3,7 @@
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { isPlanId } from "@tallyvis/config";
+import { isPlanId, isBillingInterval } from "@tallyvis/config";
 import { buttonVariants } from "@tallyvis/ui";
 import { signUpAction, type AuthActionState } from "@/lib/authActions";
 import { GoogleSignInButton } from "@/components/auth/GoogleSignInButton";
@@ -47,6 +47,8 @@ function SignUpForm() {
   const searchParams = useSearchParams();
   const rawPlan = searchParams.get("plan");
   const intendedPlan = rawPlan && isPlanId(rawPlan) ? rawPlan : "";
+  const rawInterval = searchParams.get("interval");
+  const intendedInterval = rawInterval && isBillingInterval(rawInterval) ? rawInterval : "";
   const [state, formAction, pending] = useActionState(signUpAction, initialState);
 
   return (
@@ -71,6 +73,7 @@ function SignUpForm() {
 
       <form action={formAction} className="flex flex-col gap-4">
         <input type="hidden" name="plan" value={intendedPlan} />
+        <input type="hidden" name="interval" value={intendedInterval} />
         {ATTRIBUTION_PARAMS.map((name) => (
           <input key={name} type="hidden" name={name} value={searchParams.get(name) ?? ""} />
         ))}

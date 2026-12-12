@@ -41,6 +41,10 @@ const APP_TABLES = [
   "auth_identities",
   "password_reset_tokens",
   "billing_charges",
+  // TallyVis V2 Phase 3 (2026-12) — new tables, same truncate-every-table
+  // treatment as everything else in this list.
+  "ai_usage_events",
+  "trial_grants",
   "subscriptions",
   "quotes",
   "customers",
