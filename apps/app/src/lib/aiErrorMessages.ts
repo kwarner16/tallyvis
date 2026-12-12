@@ -29,6 +29,7 @@ const CATEGORY_MESSAGES: Record<AiErrorCategory, string> = {
   "invalid-image": "One of these files isn't a photo Tallyvis can analyze.",
   "usage-limit": "This business has reached its AI-estimate limit for this period. Manual estimating is still available.",
   "no-access": "Your TallyVis trial or subscription has ended. Reactivate your plan to use AI analysis.",
+  "in-progress": "This analysis is already in progress — please wait a moment and try again.",
   unknown: "Something went wrong while analyzing these photos.",
 };
 

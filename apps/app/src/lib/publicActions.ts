@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { headers } from "next/headers";
 import { demoPricingConfiguration } from "@tallyvis/config";
@@ -18,6 +19,7 @@ import {
   requestQuoteChangesByToken,
   resolveEmbedBusiness,
   resolvePublicBusinessSummary,
+  recordEmbedFirstExternalLoad,
   type AnalyzePropertyInput,
   type AnalyzePropertyResult,
   type CreateQuoteInput,
@@ -75,16 +77,16 @@ function logUnexpected(action: string, err: unknown): void {
 
 /**
  * TallyVis V2 Phase 3 (2026-12) cost protection for `analyzePublicPropertyAction`
- * — this is the one unauthenticated path that triggers a real, billed AI
- * provider call (`services/api`'s `enforceAiUsageAllowance` meters a
- * REAL business's own plan allowance for the embedded-estimator case, but
- * has nothing to meter against for the direct, un-embedded `/estimate`
- * demo — see `runAnalysisFor`'s own comment). Same documented limitation
- * as every other best-effort per-IP throttle in this codebase
- * (`creatorApplicationPublicActions.ts`): single-process, resets on cold
- * start, not a distributed rate limiter — acceptable here because its job
- * is bounding a burst from one anonymous visitor, not defending against a
- * distributed attack.
+ * — the one unauthenticated path that triggers a real AI analysis.
+ * This in-process, single-instance throttle (resets on cold start, blind
+ * to other instances — same documented limitation as every other
+ * best-effort per-IP throttle in this codebase, e.g.
+ * `creatorApplicationPublicActions.ts`) is now a FIRST, cheap layer only;
+ * the real durable, cross-process protection is
+ * `services/api`'s `checkAndRecordDemoAiUsage` (TallyVis V2 Phase 4),
+ * which this action also calls below via `demoClientKey`. Kept rather
+ * than removed because it's a free, zero-DB-round-trip first filter for
+ * the common case (one visitor clicking rapidly).
  */
 const ANALYZE_WINDOW_MS = 60 * 1000;
 const ANALYZE_MAX_PER_WINDOW = 6;
@@ -93,6 +95,19 @@ const analyzeAttempts = new Map<string, number[]>();
 async function clientKey(): Promise<string> {
   const h = await headers();
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+}
+
+/**
+ * TallyVis V2 Phase 4 — a one-way hash of the raw IP `clientKey()` above
+ * returns, for the one case that durable key actually gets PERSISTED
+ * (`demo_ai_usage_events`, via `checkAndRecordDemoAiUsage`). The raw
+ * `clientKey()` value is fine to hold only in an in-process `Map` (never
+ * written anywhere) but must never be written to a database as plain
+ * text — see migration 0029's own comment on why that table stores only
+ * a hash.
+ */
+async function hashedDemoClientKey(): Promise<string> {
+  return createHash("sha256").update(await clientKey()).digest("hex");
 }
 
 function isAnalyzeThrottled(key: string): boolean {
@@ -174,6 +189,22 @@ export async function verifyEmbedIdAction(embedId: string): Promise<boolean | nu
   } catch (err) {
     logUnexpected("verifyEmbedIdAction", err);
     return null;
+  }
+}
+
+/**
+ * TallyVis V2 Phase 4 — called by `/embed/[embedId]/page.tsx` ONLY when
+ * it detects it's genuinely running inside an iframe with no `?preview=1`
+ * marker (see `recordEmbedFirstExternalLoad`'s own comment for exactly
+ * what this does and doesn't prove). Deliberately swallows every error
+ * rather than surfacing one — this is a best-effort dashboard-checklist
+ * signal, never something a real install should ever be blocked on.
+ */
+export async function recordEmbedFirstExternalLoadAction(embedId: string): Promise<void> {
+  try {
+    await recordEmbedFirstExternalLoad(getDb(), embedId);
+  } catch (err) {
+    logUnexpected("recordEmbedFirstExternalLoadAction", err);
   }
 }
 
@@ -266,7 +297,8 @@ export async function analyzePublicPropertyAction(
   }
 
   try {
-    const result = await analyzePropertyPublic(getDb(), businessId, input);
+    const demoClientKey = businessId ? undefined : await hashedDemoClientKey();
+    const result = await analyzePropertyPublic(getDb(), businessId, input, demoClientKey);
     console.log(
       JSON.stringify({ at: new Date().toISOString(), event: "public-analyze-stage", stage: "analysis-succeeded" }),
     );

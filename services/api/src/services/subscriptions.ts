@@ -266,7 +266,9 @@ export async function startTrial(db: Queryable, session: AuthSession, planId: st
 
   const existing = await subscriptionsRepo.getSubscriptionByBusinessId(db, session.businessId);
   const alreadyEntitled = existing && (existing.status === "trialing" || existing.status === "active");
-  const eligible = isTrialEligible(existing);
+  const business = await getBusinessById(db, session.businessId);
+  if (!business) throw new Error("Business not found.");
+  const eligible = await isTrialEligible(db, existing, business.email);
 
   const now = new Date();
   const trialEndsAt = new Date(now.getTime() + getTrialDaysForNewSubscription(now) * 24 * 60 * 60 * 1000);
@@ -276,13 +278,17 @@ export async function startTrial(db: Queryable, session: AuthSession, planId: st
   // COALESCE-based partial-patch update (see that function's own comment)
   // — no need to thread `existing?.X` through fields this function has no
   // opinion about, like a previously-linked Stripe customer/subscription id.
-  return subscriptionsRepo.upsertSubscription(db, session.businessId, {
+  const result = await subscriptionsRepo.upsertSubscription(db, session.businessId, {
     planId,
     status: alreadyEntitled ? existing.status : grantNewTrial ? "trialing" : (existing?.status ?? "incomplete"),
     trialStartedAt: grantNewTrial ? now.toISOString() : existing?.trialStartedAt,
     trialEndsAt: grantNewTrial ? trialEndsAt.toISOString() : existing?.trialEndsAt,
     trialUsedAt: grantNewTrial ? now.toISOString() : undefined,
   });
+  // Same ledger every trial path records to — see `isTrialEligible`'s own
+  // comment on why consistency here matters.
+  if (grantNewTrial) await recordTrialGrant(db, business.email, session.businessId);
+  return result;
 }
 
 /**
@@ -370,12 +376,31 @@ export function billingConfigured(): boolean {
  * still be granted a free trial. Deliberately NOT inferred from current
  * subscription status (a `canceled`/`expired` status, or no subscription
  * row at all after account history, says nothing about whether a trial
- * was ever actually granted) — the one and only signal is the durable,
- * never-cleared `trialUsedAt` marker. `undefined` (no subscription row
- * yet at all) means genuinely eligible: a brand-new business.
+ * was ever actually granted) — `subscription.trialUsedAt` is one signal,
+ * but NOT the only one.
+ *
+ * TallyVis V2 Phase 4 (2026-12) closes a residual gap flagged in
+ * docs/decisions/0049: a business whose subscription row was never
+ * created (because `startTrialForNewBusiness` found this exact email in
+ * `trial_grants` already and deliberately granted nothing — see that
+ * function's own comment) would reach THIS check with `subscription`
+ * `undefined`, and the OLD version of this function (checking only
+ * `subscription?.trialUsedAt`) would incorrectly call that "genuinely
+ * eligible," letting a delete-and-resignup-with-the-same-email business
+ * through to a second trial here even though the no-card path had
+ * already correctly refused it. This function is now the ONE place
+ * every trial path (the DB-only `startTrial` below, and
+ * `createCheckoutSessionForPlan`'s now-removed Stripe-trial grant — see
+ * that function's own comment on why it no longer grants a
+ * `trialDays` at all) consults, and it now ALSO consults the same
+ * `trial_grants` ledger `startTrialForNewBusiness` does, by email —
+ * the single authoritative source for "has this email ever claimed a
+ * trial," independent of whatever happened to the subscription/business
+ * row that originally claimed it.
  */
-export function isTrialEligible(subscription: Subscription | undefined): boolean {
-  return !subscription?.trialUsedAt;
+export async function isTrialEligible(db: Queryable, subscription: Subscription | undefined, email: string): Promise<boolean> {
+  if (subscription?.trialUsedAt) return false;
+  return !(await hasEmailAlreadyUsedTrial(db, email));
 }
 
 export async function createCheckoutSessionForPlan(
@@ -443,14 +468,19 @@ export async function createCheckoutSessionForPlan(
       );
     }
 
-    // Server-authoritative, re-derived from this business's OWN persisted
-    // history on every single call — never trusted from the client, and
-    // never inferred from `existing.status` (a business whose status is
-    // "canceled"/"expired" right now, or who has no subscription row at
-    // all after some other history, is not necessarily trial-eligible —
-    // only the durable `trialUsedAt` marker decides). See
-    // `isTrialEligible`'s own comment.
-    const grantTrial = isTrialEligible(existing);
+    // TallyVis V2 Phase 4 (2026-12) — this Checkout session NEVER grants
+    // a second, card-required Stripe trial anymore (see `isTrialEligible`'s
+    // own comment for the gap that made this the right call): the no-card
+    // DB trial granted automatically at signup is now the one and only
+    // trial mechanism, so billing always starts immediately on a real
+    // Checkout regardless of this business's trial history. The
+    // `wasEligible` check below still matters for one thing ONLY: if this
+    // business somehow reaches a real Checkout having never had its
+    // `trialUsedAt` stamped at all (the defense-in-depth case, not the
+    // expected path), this still permanently closes that window so it
+    // can never be (ab)used again later — it just never translates into
+    // an actual Stripe `trialDays` grant.
+    const wasEligible = await isTrialEligible(db, existing, business.email);
     const now = new Date().toISOString();
 
     const result = await providerCreateCheckoutSession({
@@ -458,25 +488,30 @@ export async function createCheckoutSessionForPlan(
       priceId,
       customerId: existing?.billingCustomerId,
       customerEmail: existing?.billingCustomerId ? undefined : business.email,
-      trialDays: grantTrial ? getTrialDaysForNewSubscription() : undefined,
+      trialDays: undefined,
       successUrl: urls.successUrl,
       cancelUrl: urls.cancelUrl,
       metadata: { businessId: session.businessId, planId: plan.id },
       idempotencyKey: checkoutIdempotencyKey("subscription", session.businessId, existing?.updatedAt ?? "new"),
     });
 
+    if (wasEligible && !existing?.trialUsedAt) await recordTrialGrant(db, business.email, session.businessId);
+
     await subscriptionsRepo.upsertSubscription(db, session.businessId, {
       planId: plan.id,
       status: existing?.status ?? "incomplete",
       providerCheckoutSessionId: result.id,
-      // Stamped ONLY the first time a trial is actually granted (this
-      // call's own `grantTrial` decision) — omitted (never explicitly
-      // cleared) on every other call, so once set it can never be unset.
-      // Stamped here, synchronously with Stripe confirming the session was
-      // created, rather than waiting on the webhook — this is the one
-      // place eligibility is decided, so recording the consequence must
-      // not depend on a webhook that could be delayed or lost.
-      trialUsedAt: grantTrial ? now : undefined,
+      // Stamped ONLY the first time this business's trial eligibility is
+      // actually consumed (this call's own `wasEligible` check) —
+      // omitted (never explicitly cleared) on every other call, so once
+      // set it can never be unset. Stamped here, synchronously with
+      // Stripe confirming the session was created, rather than waiting
+      // on the webhook — this is the one place eligibility is decided,
+      // so recording the consequence must not depend on a webhook that
+      // could be delayed or lost. No Stripe `trialDays` is ever granted
+      // as a RESULT of this (see this function's own comment above) —
+      // this is purely closing the eligibility window for good.
+      trialUsedAt: wasEligible ? now : undefined,
       // Best-effort immediately, from what THIS checkout actually
       // requested — real confirmation (and the source of truth once it
       // lands) is `billingWebhooks.ts`'s `applyStripeSubscription` reading

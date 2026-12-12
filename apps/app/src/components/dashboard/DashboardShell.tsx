@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 import type { DashboardTourStatus } from "@tallyvis/api";
 import { cn, buttonVariants } from "@tallyvis/ui";
 import { logOutAction } from "@/lib/authActions";
+import { Logo } from "@/components/Logo";
 import { DashboardTourProvider } from "./tour/DashboardTourProvider";
 
 /**
@@ -72,12 +73,8 @@ export function DashboardShell({
       <div className="flex min-h-screen flex-col bg-paper-alt lg:flex-row">
         {/* Desktop sidebar */}
         <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-line bg-paper px-4 py-6 lg:flex">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2 px-2 text-base font-semibold text-ink"
-          >
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-            Tallyvis
+          <Link href="/dashboard" className="flex items-center px-2">
+            <Logo className="h-6 w-auto" />
           </Link>
           <nav aria-label="Dashboard" className="flex flex-col gap-1">
             <NavLinks pathname={pathname} />
@@ -100,12 +97,8 @@ export function DashboardShell({
 
         {/* Mobile top bar */}
         <header className="flex items-center justify-between border-b border-line bg-paper px-4 py-3 lg:hidden">
-          <Link
-            href="/dashboard"
-            className="flex items-center gap-2 text-base font-semibold text-ink"
-          >
-            <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-            Tallyvis
+          <Link href="/dashboard" className="flex items-center">
+            <Logo className="h-6 w-auto" />
           </Link>
           <button
             type="button"

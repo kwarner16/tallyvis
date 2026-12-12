@@ -5,24 +5,41 @@
 
 -- ---------------------------------------------------------------------
 -- 1. Close the "no subscription row = unrestricted access" loophole
---    WITHOUT silently revoking access from any business that already
---    had it (see services/api/src/services/entitlements.ts).
+--    WITHOUT silently revoking access from a business that shows real
+--    signs of legitimate past use (see
+--    services/api/src/services/entitlements.ts).
 --
---    The backfill below IS the reconciliation, not a guess: every
---    business that exists at the moment this migration runs already
---    worked correctly under the OLD rule ("no subscription row at all
---    is legacy/pre-billing access, not a lockout" — see
---    docs/decisions/0016). Setting TRUE for exactly those rows, and
---    leaving the column's own DEFAULT FALSE for every row created
---    AFTER this point, means: every pre-existing legitimate customer
---    keeps working exactly as before (nothing to manually review), and
---    every NEW business from this point on must earn access through a
---    real trial or subscription — which Phase 3's new automatic-trial-
---    at-signup now always grants anyway, so this is not expected to
---    visibly affect any real new signup either. See
---    packages/types/src/index.ts's `Business.legacyAccessGrandfathered`
---    for the full reasoning and `services/api/src/db/grantLegacyAccess.ts`
---    for the only other way this can ever be set, afterward.
+--    REVISED in TallyVis V2 Phase 4 (2026-12), before this migration was
+--    ever applied to production (confirmed in the Phase 3 report — safe
+--    to revise in place rather than layer a corrective migration on top
+--    of one that was never live). Phase 3's original version of this
+--    backfill set `legacy_access_grandfathered = TRUE` for EVERY
+--    pre-existing row unconditionally. The Phase 4 brief flagged the
+--    real problem with that: it would have granted permanent free
+--    access to every historical test/abandoned/never-used account too,
+--    not just genuine customers, and there is no way to tell those
+--    apart from this migration alone.
+--
+--    The heuristic below only grandfathers a business that (a) has NO
+--    subscription row at all — one that DOES is unaffected by this
+--    column either way, see point 1b below — AND (b) shows at least one
+--    concrete sign of real use: it was activated
+--    (`businesses.activated_at`, set the first time a real customer
+--    quote request comes in — see `services/activation.ts`), or it has
+--    at least one real quote on file. A business with neither signal —
+--    created an account and never used it — is NOT auto-grandfathered;
+--    it resolves to `no_record` (no access) once this ships, exactly
+--    like any new Phase-3-era signup that never started a trial would.
+--
+--    This is a HEURISTIC, not a guarantee of correctness, and is
+--    explicitly NOT the end of the reconciliation process — see
+--    `services/api/src/db/reconcileLegacyAccess.ts`, a READ-ONLY report
+--    the owner should run against production before or immediately
+--    after this migration ships, to review exactly which businesses
+--    were auto-granted and which were left needing a manual decision,
+--    and `grantLegacyAccess.ts` (unchanged from Phase 3) as the one
+--    explicit, auditable way to correct any individual business
+--    afterward in either direction.
 -- ---------------------------------------------------------------------
 ALTER TABLE businesses ADD COLUMN legacy_access_grandfathered BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE businesses ADD COLUMN legacy_access_grandfathered_reason TEXT;
@@ -30,9 +47,31 @@ ALTER TABLE businesses ADD COLUMN legacy_access_grandfathered_at TEXT;
 
 UPDATE businesses
 SET legacy_access_grandfathered = TRUE,
-    legacy_access_grandfathered_reason = 'Pre-existing business at Phase 3 migration time — grandfathered automatically, not individually reviewed (see this migration''s own comment).',
+    legacy_access_grandfathered_reason = 'Pre-existing business at Phase 4 migration time with no subscription row but a real activity signal (activated and/or has at least one quote) — auto-grandfathered by heuristic, not individually reviewed. See this migration''s own comment and reconcileLegacyAccess.ts.',
     legacy_access_grandfathered_at = NOW()::TEXT
-WHERE legacy_access_grandfathered = FALSE;
+WHERE legacy_access_grandfathered = FALSE
+  AND id NOT IN (SELECT business_id FROM subscriptions)
+  AND (
+    activated_at IS NOT NULL
+    OR id IN (SELECT business_id FROM quotes)
+  );
+
+-- ---------------------------------------------------------------------
+-- 1b. Why a business WITH a subscription row needs no grandfathering,
+--     and why `services/entitlements.ts`'s resolution order was changed
+--     to make that true: Phase 3's original `resolveEntitlementState`
+--     checked `legacyAccessGrandfathered` BEFORE even looking at
+--     whether a subscription row existed, which meant a grandfathered
+--     business with a REAL but canceled/past-due/incomplete
+--     subscription would still resolve to the access-granting
+--     `"grandfathered"` state — silently overriding a legitimate
+--     cancellation or payment-failure restriction. Phase 4 moves the
+--     grandfather check to apply ONLY when there is no subscription row
+--     at all (the fallback for `"no_record"`), so a real subscription's
+--     own status is always authoritative once one exists, and
+--     grandfathering can never rescue a business from its own
+--     cancellation or a failed payment.
+-- ---------------------------------------------------------------------
 
 -- ---------------------------------------------------------------------
 -- 2. MRR/reporting correctness once two different prices can exist for

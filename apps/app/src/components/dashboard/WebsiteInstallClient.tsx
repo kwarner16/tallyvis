@@ -144,7 +144,14 @@ export function WebsiteInstallClient({ business, appOrigin }: { business: Busine
     guide.snippetKind === "iframe"
       ? buildIframeSnippet(appOrigin, business.publicEmbedId)
       : buildScriptSnippet(appOrigin, business.publicEmbedId);
-  const previewUrl = `${appOrigin}/embed/${business.publicEmbedId}`;
+  // `?preview=1` — TallyVis V2 Phase 4 — distinguishes THIS dashboard
+  // preview iframe from a real third-party `embed.js`-created one, both
+  // of which load the exact same `/embed/[embedId]` URL inside an
+  // iframe. Without it, this page's own preview below would itself
+  // satisfy the "genuinely loaded inside an iframe" signal
+  // `embed_first_external_load_at` exists to require — see migration
+  // 0029's own comment and `/embed/[embedId]/page.tsx`.
+  const previewUrl = `${appOrigin}/embed/${business.publicEmbedId}?preview=1`;
 
   async function handleCopy() {
     try {

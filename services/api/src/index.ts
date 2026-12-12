@@ -30,10 +30,23 @@ export {
   getDefaultPublicBusiness,
   resolveEmbedBusiness,
   resolvePublicBusinessSummary,
+  recordEmbedFirstExternalLoad,
   type UpdateBusinessInput,
   type UpdateSmsNotificationSettingsInput,
   type CompleteOnboardingInput,
 } from "./services/business";
+
+// TallyVis V2 Phase 4 (2026-12) — self-service onboarding wizard & test
+// estimate. See docs/decisions/0050.
+export {
+  getOnboardingStatus,
+  confirmOnboardingStageForSession,
+  deriveOnboardingStatus,
+  type OnboardingStatus,
+  type OnboardingStage,
+} from "./services/onboarding";
+export { runTestEstimate, type TestEstimateInput, type TestEstimateResult } from "./services/testEstimate";
+export { runLifecycleEmailSweep, type LifecycleSweepResult } from "./services/lifecycleEmails";
 
 export {
   getActivationStatus,

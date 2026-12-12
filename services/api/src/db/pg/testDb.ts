@@ -45,6 +45,9 @@ const APP_TABLES = [
   // treatment as everything else in this list.
   "ai_usage_events",
   "trial_grants",
+  // TallyVis V2 Phase 4 (2026-12) — ditto.
+  "demo_ai_usage_events",
+  "lifecycle_email_sends",
   "subscriptions",
   "quotes",
   "customers",

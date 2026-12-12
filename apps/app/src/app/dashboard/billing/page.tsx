@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getPlan } from "@tallyvis/config";
 import {
   billingConfigured,
+  getAiUsageSummaryForSession,
   getSubscriptionReconciled,
   hasComplimentaryAccess,
   listBillingCharges,
@@ -67,6 +68,7 @@ export default async function BillingPage({
 
   const plan = getPlan(subscription.planId);
   const effectiveStatus = resolveEffectiveStatus(subscription);
+  const aiUsage = await getAiUsageSummaryForSession(db, session);
   const trialDaysRemaining =
     effectiveStatus === "trialing" && subscription.trialEndsAt ? daysRemainingUntil(subscription.trialEndsAt) : null;
   // Display-only — never the raw `effectiveStatus` a complimentary creator's
@@ -134,6 +136,26 @@ export default async function BillingPage({
             Your trial has ended. Reactivate to keep creating quotes from the dashboard.
           </p>
         ) : null}
+        <div className="mt-4 rounded-xl border border-line bg-paper-alt px-4 py-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-ink-faint">AI-assisted estimates</p>
+          <p className="mt-1 text-sm text-ink-soft">
+            <span className="font-medium text-ink">
+              {aiUsage.used} of {aiUsage.limit}
+            </span>{" "}
+            used
+            {effectiveStatus === "trialing"
+              ? " for your whole trial."
+              : subscription.currentPeriodEnd
+                ? ` — resets ${new Date(subscription.currentPeriodEnd).toLocaleDateString(undefined, {
+                    month: "long",
+                    day: "numeric",
+                  })}.`
+                : " this billing period."}
+          </p>
+          <p className="mt-1 text-xs text-ink-faint">
+            Manual estimating is always available, even after this allowance is used.
+          </p>
+        </div>
         {subscription.cancelAtPeriodEnd && subscription.cancelAt ? (
           <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
             Cancellation scheduled — you&rsquo;ll keep full access until{" "}

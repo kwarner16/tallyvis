@@ -6,6 +6,7 @@
     { "path": "/api/cron/growth-queue", "schedule": "30 */3 * * *" },
     { "path": "/api/cron/growth-send", "schedule": "0 13-22 * * 1-5" },
     { "path": "/api/cron/growth-followups", "schedule": "20 13-22 * * 1-5" },
-    { "path": "/api/cron/growth-replies", "schedule": "0 * * * *" }
+    { "path": "/api/cron/growth-replies", "schedule": "0 * * * *" },
+    { "path": "/api/cron/lifecycle-emails", "schedule": "0 14 * * *" }
   ]
 }

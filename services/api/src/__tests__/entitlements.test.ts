@@ -63,6 +63,20 @@ describe("resolveEntitlementState", () => {
     expect(resolveEntitlementState(ctx({ subscription: undefined }), NOW)).toBe("no_record");
   });
 
+  it("TallyVis V2 Phase 4: grandfathering never overrides a REAL subscription's own status — a canceled or past-due subscription wins even for a grandfathered business", () => {
+    const grandfatheredBusiness = { id: "biz_1", legacyAccessGrandfathered: true };
+    expect(resolveEntitlementState(ctx({ business: grandfatheredBusiness, subscription: sub({ status: "canceled" }) }), NOW)).toBe(
+      "canceled",
+    );
+    expect(
+      resolveEntitlementState(ctx({ business: grandfatheredBusiness, subscription: sub({ status: "incomplete" }) }), NOW),
+    ).toBe("incomplete");
+    // Still fully grants access for the one case grandfathering actually exists for: no subscription row at all.
+    expect(resolveEntitlementState(ctx({ business: grandfatheredBusiness, subscription: undefined }), NOW)).toBe(
+      "grandfathered",
+    );
+  });
+
   it("is trialing while trialEndsAt is still in the future", () => {
     const state = resolveEntitlementState(
       ctx({ subscription: sub({ status: "trialing", trialEndsAt: new Date(NOW + 86_400_000).toISOString() }) }),
@@ -133,6 +147,28 @@ describe("resolveAiAllowance", () => {
   it("grants the Pro-level safety-net allowance for complimentary/grandfathered access, never unlimited", () => {
     expect(resolveAiAllowance("complimentary", undefined, new Date(NOW)).limit).toBe(300);
     expect(resolveAiAllowance("grandfathered", undefined, new Date(NOW)).limit).toBe(300);
+  });
+
+  it("TallyVis V2 Phase 4: aligns an active subscription's scope to its OWN billing cycle (currentPeriodStart), not the UTC calendar month, when known", () => {
+    const periodStart = "2026-12-05T00:00:00.000Z"; // this business is billed on the 5th, not the 1st
+    const { scope } = resolveAiAllowance("active", "growth", new Date(NOW), periodStart);
+    expect(scope).not.toBe("2026-12");
+    expect(scope).toBe(`${periodStart}:m0`); // NOW (2026-12-11) is still within the same ~30-day window as Dec 5
+  });
+
+  it("TallyVis V2 Phase 4: an ANNUAL subscription still gets a fresh scope every ~30 days, not one single scope for the whole year", () => {
+    const annualPeriodStart = "2026-01-01T00:00:00.000Z"; // a full year's worth of currentPeriodStart/_end
+    const threeMonthsLater = new Date(Date.parse(annualPeriodStart) + 95 * 24 * 60 * 60 * 1000);
+    const { scope: monthZero } = resolveAiAllowance("active", "growth", new Date(annualPeriodStart), annualPeriodStart);
+    const { scope: monthThree } = resolveAiAllowance("active", "growth", threeMonthsLater, annualPeriodStart);
+    expect(monthZero).toBe(`${annualPeriodStart}:m0`);
+    expect(monthThree).toBe(`${annualPeriodStart}:m3`);
+    expect(monthZero).not.toBe(monthThree);
+  });
+
+  it("falls back to the UTC calendar month when currentPeriodStart isn't known yet (no webhook has landed)", () => {
+    const { scope } = resolveAiAllowance("active", "growth", new Date(NOW), undefined);
+    expect(scope).toBe("2026-12");
   });
 
   it("grants zero allowance for every access-denying state", () => {

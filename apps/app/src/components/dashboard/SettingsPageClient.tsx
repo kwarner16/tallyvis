@@ -58,6 +58,7 @@ export function SettingsPageClient({
       serviceArea: business.serviceArea,
       logoUrl: business.logoUrl?.trim() || undefined,
       brandColor: business.brandColor?.trim() || undefined,
+      websiteUrl: business.websiteUrl?.trim() || undefined,
     });
     if (result.ok) {
       setBusiness(result.data);
@@ -135,6 +136,18 @@ export function SettingsPageClient({
             className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
           />
           <span className="text-xs text-ink-faint">A plain description customers see — just where you work.</span>
+        </label>
+        <label className="flex flex-col gap-1">
+          <span className="text-sm font-medium text-ink">
+            Website <span className="font-normal text-ink-faint">(optional)</span>
+          </span>
+          <input
+            type="url"
+            value={business.websiteUrl ?? ""}
+            onChange={(e) => setBusiness({ ...business, websiteUrl: e.target.value })}
+            placeholder="https://www.yourbusiness.com"
+            className="rounded-lg border border-line bg-paper px-3 py-2 text-sm text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-strong"
+          />
         </label>
         <label className="flex flex-col gap-1">
           <span className="text-sm font-medium text-ink">Default industry</span>

@@ -15,6 +15,21 @@ export interface RecordAiUsageResult {
   reason?: "duplicate" | "limit-reached";
   /** The usage count for this business in this accounting scope AFTER this call (whether or not this specific call added to it). */
   currentCount: number;
+  /**
+   * TallyVis V2 Phase 4 (2026-12) cross-process cost protection — only
+   * meaningful when `reason === "duplicate"`. `true` means the request
+   * that originally won this idempotency key has NOT YET finished its
+   * real provider call (`completed_at` is still `NULL`) — somewhere,
+   * possibly on a different server instance, a real AI call for this
+   * exact request is already in flight right now. The caller MUST NOT
+   * call the provider again in this case (see
+   * `services/api/src/services/aiAnalysis.ts`'s `runAnalysisFor`) —
+   * that would be the uncontrolled double-provider-call this field
+   * exists to prevent. `false` means the original request already
+   * finished (successfully or not), so this is a genuine sequential
+   * retry, which Phase 3's original design already allows to proceed.
+   */
+  leaderStillInFlight?: boolean;
 }
 
 /** 'YYYY-MM' in UTC — the monthly accounting key a plan's `aiEstimatesPerMonth` allowance counts against. */
@@ -62,13 +77,18 @@ export async function recordAiUsageIfAllowed(
   return db.transaction(async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`tallyvis:ai-usage:${businessId}:${countingScope}`]);
 
-    const existing = await tx.query<{ id: string }>(
-      `SELECT id FROM ai_usage_events WHERE idempotency_key = $1`,
+    const existing = await tx.query<{ id: string; completed_at: string | null }>(
+      `SELECT id, completed_at FROM ai_usage_events WHERE idempotency_key = $1`,
       [idempotencyKey],
     );
     if (existing.rows[0]) {
       const count = await countUsage(tx, businessId, countingScope);
-      return { recorded: false, reason: "duplicate" as const, currentCount: count };
+      return {
+        recorded: false,
+        reason: "duplicate" as const,
+        currentCount: count,
+        leaderStillInFlight: existing.rows[0].completed_at === null,
+      };
     }
 
     const currentCount = await countUsage(tx, businessId, countingScope);
@@ -83,6 +103,21 @@ export async function recordAiUsageIfAllowed(
     );
     return { recorded: true, currentCount: currentCount + 1 };
   });
+}
+
+/**
+ * TallyVis V2 Phase 4 — stamped by the LEADER request (the one that won
+ * `recordAiUsageIfAllowed`'s insert) immediately after its real provider
+ * call settles, success or failure, always in a `finally` so a thrown
+ * provider error can never leave this charge permanently stuck
+ * "in flight" for every later retry. See `RecordAiUsageResult.leaderStillInFlight`'s
+ * own comment for what this unlocks for a concurrent follower request.
+ */
+export async function markAiUsageCompleted(db: Queryable, idempotencyKey: string): Promise<void> {
+  await db.query(`UPDATE ai_usage_events SET completed_at = $1 WHERE idempotency_key = $2 AND completed_at IS NULL`, [
+    new Date().toISOString(),
+    idempotencyKey,
+  ]);
 }
 
 async function countUsage(db: Queryable, businessId: string, countingScope: string): Promise<number> {

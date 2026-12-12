@@ -81,6 +81,7 @@ export type AiErrorCategory =
   | "too-many-images" // input-bounds categories — set by services/api/src/services/aiAnalysis.ts, not a provider
   | "image-too-large"
   | "invalid-image"
-  | "usage-limit" // TallyVis V2 Phase 3 — set by services/api/src/services/aiAnalysis.ts when `entitlements.ts`'s `enforceAiUsageAllowance` reports the business has used its full AI-estimate allowance for the current trial/billing period. Not a provider failure — the provider was never called.
+  | "usage-limit" // TallyVis V2 Phase 3 — set by services/api/src/services/aiAnalysis.ts when `entitlements.ts`'s `enforceAiUsageAllowance` reports the business has used its full AI-estimate allowance for the current trial/billing period, or (Phase 4) when a global pool/demo ceiling is hit. Not a provider failure — the provider was never called.
   | "no-access" // TallyVis V2 Phase 3 — set by services/api/src/services/aiAnalysis.ts when `entitlements.ts`'s `requireAccess` reports the business has no active trial/subscription at all (expired trial, canceled, grandfathered-but-revoked, etc.). Not a provider failure — the provider was never called.
+  | "in-progress" // TallyVis V2 Phase 4 — set by services/api/src/services/aiAnalysis.ts when a cross-process duplicate-request check finds an identical analysis already actively running elsewhere. Not a provider failure, and not a limit — the provider was deliberately NOT called a second time to protect against double-billing a single logical request.
   | "unknown";

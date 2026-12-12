@@ -1,3 +1,4 @@
+import { getPlan } from "@tallyvis/config";
 import type { Queryable } from "../db/pg/client";
 import { verifyStripeWebhookSignature } from "../billing/verifyWebhookSignature";
 import { resolvePlanIdFromPriceId } from "../billing";
@@ -5,7 +6,9 @@ import type { StripeSubscriptionObject, StripeInvoiceObject, StripeChargeObject 
 import * as subscriptionsRepo from "../repositories/subscriptions";
 import type { Subscription, SubscriptionStatus } from "../repositories/subscriptions";
 import * as billingChargesRepo from "../repositories/billingCharges";
+import { getBusinessById } from "../repositories/businesses";
 import { processInvoicePaid, processChargeRefunded } from "./creatorCommissions";
+import { sendSubscriptionConfirmationEmail } from "./lifecycleEmails";
 
 /**
  * Phase 14 — reconciling internal subscription state against Stripe's own
@@ -301,6 +304,22 @@ export async function handleStripeWebhook(
       lastWebhookEventId: event.id,
       lastWebhookEventCreatedAt: event.created,
     });
+
+    // TallyVis V2 Phase 4 — "subscription confirmation" email, fired here
+    // (not waiting on the subscription-status-bearing
+    // `customer.subscription.*` events below) because a completed
+    // Checkout session is itself the real confirmation a customer is
+    // waiting for; the fire-and-forget pattern matches every other
+    // notification call site in this codebase (never blocks webhook
+    // processing, never turns a notification failure into a webhook
+    // failure Stripe would retry).
+    try {
+      const business = await getBusinessById(db, businessId);
+      const planName = getPlan(session.metadata?.planId ?? "")?.name;
+      if (business && planName) sendSubscriptionConfirmationEmail(db, business, planName);
+    } catch (err) {
+      console.error("handleStripeWebhook: sendSubscriptionConfirmationEmail failed synchronously:", err);
+    }
     return;
   }
 

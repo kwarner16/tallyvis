@@ -63,4 +63,7 @@ export const MIGRATION_FILENAMES: readonly string[] = [
   // TallyVis V2 Phase 3 (subscription architecture, 2026-12) — see that
   // migration file's own header comment.
   "0028_subscription_entitlements_and_trial.sql",
+  // TallyVis V2 Phase 4 (self-service onboarding & cost-protection
+  // hardening, 2026-12) — see that migration file's own header comment.
+  "0029_onboarding_and_cost_hardening.sql",
 ];

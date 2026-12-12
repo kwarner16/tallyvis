@@ -8,6 +8,7 @@ import { deriveEstimatorTheme } from "@tallyvis/config";
 import { useEstimator } from "@/lib/estimator/EstimatorContext";
 import { getPublicBusinessAction } from "@/lib/publicActions";
 import { MARKETING_URL } from "@/lib/urls";
+import { Logo } from "@/components/Logo";
 import { isWordmarkNavigable } from "./wordmarkNavigation";
 
 const STEPS = [
@@ -224,20 +225,19 @@ export function StepShell({ children }: StepShellProps) {
  * ADR note in the same hardening pass (0039) for the full writeup.
  */
 function TallyvisWordmark({ embedded }: { embedded: boolean }) {
-  const content = (
-    <>
-      <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-      Tallyvis
-    </>
-  );
-  const className = "flex items-center gap-2 text-base font-semibold text-ink";
+  const content = <Logo className="h-6 w-auto" />;
+  const className = "flex items-center";
 
   if (!isWordmarkNavigable(embedded)) {
-    return <span className={cn(className, "select-none")}>{content}</span>;
+    return (
+      <span className={cn(className, "select-none")} aria-label="Tallyvis">
+        {content}
+      </span>
+    );
   }
 
   return (
-    <a href={MARKETING_URL} className={className}>
+    <a href={MARKETING_URL} className={className} aria-label="Tallyvis">
       {content}
     </a>
   );

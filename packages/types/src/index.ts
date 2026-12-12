@@ -258,18 +258,53 @@ export interface Business {
    * explicit, auditable override that closes the "no subscription row =
    * unrestricted access" loophole (see
    * services/api/src/services/entitlements.ts) WITHOUT silently revoking
-   * access from any business that already had it. The migration that
-   * introduced this column (0028) backfills it `true` for every row that
-   * existed at that moment — the migration itself IS the reconciliation,
-   * not a guess: every business that already worked under the old "no
-   * row = access" rule keeps working exactly as before. Every business
-   * created AFTER that migration defaults to `false` and must earn
-   * access through a real trial or subscription. Settable afterward only
-   * via the explicit `grant-legacy-access` CLI script (mirrors
-   * `grantAdmin.ts`'s own "rare, deliberate, auditable" shape) — never
-   * inferred, never set by any customer-facing action.
+   * access from a business that shows a real sign of past legitimate
+   * use. Migration 0028 (revised in Phase 4 before it was ever applied
+   * to production — see that migration's own header comment)
+   * backfills this `true` only for a pre-existing business with no
+   * subscription row that was also activated or has at least one real
+   * quote; a business with neither signal is left `false` and should be
+   * reviewed via `reconcile-legacy-access`'s read-only report. Every
+   * business created from that migration onward defaults to `false`
+   * and must earn access through a real trial or subscription. Settable
+   * afterward only via the explicit `grant-legacy-access` CLI script
+   * (mirrors `grantAdmin.ts`'s own "rare, deliberate, auditable" shape)
+   * — never inferred, never set by any customer-facing action. As of
+   * Phase 4, this is ONLY ever consulted when a business has no
+   * subscription row at all — a real subscription's own status always
+   * wins, so this can never override a genuine cancellation or payment
+   * failure.
    */
   legacyAccessGrandfathered: boolean;
+  /** Optional business website, collected during onboarding — also the input to the optional assisted-extraction feature (`services/api/src/services/websiteExtraction.ts`). TallyVis V2 Phase 4. */
+  websiteUrl?: string;
+  /**
+   * TallyVis V2 Phase 4 (2026-12) — self-service onboarding checklist
+   * state, one timestamp per stage, stamped only when the OWNER
+   * explicitly confirms that stage (see `services/api/src/services/onboarding.ts`).
+   * `undefined` means not yet confirmed. Onboarding is "complete" when
+   * every one of the five is set.
+   */
+  onboardingBusinessInfoConfirmedAt?: string;
+  onboardingIndustrySelectedAt?: string;
+  onboardingPricingConfirmedAt?: string;
+  onboardingEstimatorConfirmedAt?: string;
+  onboardingPublishedAt?: string;
+  /**
+   * TallyVis V2 Phase 4 — installation-verification signals, deliberately
+   * SEPARATE from `embedLastSeenAt` above (which the dashboard's own
+   * preview/resolution calls also touch, so it was never a trustworthy
+   * "this is genuinely live on a real external website" signal).
+   * `embedFirstExternalLoadAt` is stamped only when `/embed/[embedId]`
+   * detects it's actually running inside an iframe — something the
+   * dashboard's own "Preview" action (a new tab, never an iframe) can
+   * never trigger. `testEstimateCompletedAt` is stamped when the
+   * business's own "Run a test estimate" action completes a real
+   * analysis-and-pricing round trip without ever creating a real
+   * customer/quote row.
+   */
+  embedFirstExternalLoadAt?: string;
+  testEstimateCompletedAt?: string;
 }
 
 export type PropertyType = "single-family" | "townhouse" | "other";

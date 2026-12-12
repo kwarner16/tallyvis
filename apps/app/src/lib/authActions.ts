@@ -118,7 +118,13 @@ export async function signUpAction(
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Could not create your account." };
   }
-  redirect("/dashboard");
+  // TallyVis V2 Phase 4 — a brand-new business lands directly in the
+  // guided setup wizard, not the bare dashboard, per the brief's own
+  // "After registration, guide the customer through a concise onboarding
+  // experience" instruction. Nothing here is a hard gate: the wizard
+  // itself (`OnboardingWizard.tsx`) lets a business leave for the rest of
+  // the dashboard at any point and resume later.
+  redirect("/dashboard/setup");
 }
 
 /**

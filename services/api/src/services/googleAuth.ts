@@ -8,6 +8,7 @@ import { createAuthIdentity, getIdentityByProviderAccountId } from "../repositor
 import { createInitialPricingConfiguration } from "../repositories/pricingConfigurations";
 import type { VerifiedGoogleIdentity } from "../auth/googleOAuth";
 import { notifyAdminOfNewSignup } from "./adminNotifications";
+import { sendWelcomeEmail } from "./lifecycleEmails";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
 import { attributeAcquisition } from "./acquisitionAttribution";
 import { startTrialForNewBusiness } from "./subscriptions";
@@ -198,6 +199,14 @@ async function createAccountFromGoogle(
       onAdminNotified?.(finished);
     } catch (err) {
       console.error("createAccountFromGoogle: notifyAdminOfNewSignup failed synchronously:", err);
+    }
+
+    // TallyVis V2 Phase 4 — same never-blocks-signup rule as the admin
+    // notification above.
+    try {
+      sendWelcomeEmail(db, createdBusiness);
+    } catch (err) {
+      console.error("createAccountFromGoogle: sendWelcomeEmail failed synchronously:", err);
     }
 
     try {

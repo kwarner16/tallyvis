@@ -6,6 +6,7 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { cn, buttonVariants } from "@tallyvis/ui";
 import { logOutAction } from "@/lib/authActions";
+import { Logo } from "@/components/Logo";
 
 const NAV_LINKS = [
   { label: "Overview", href: "/admin" },
@@ -62,9 +63,9 @@ export function AdminShell({ children, adminEmail }: { children: ReactNode; admi
   return (
     <div className="flex min-h-screen flex-col bg-paper-alt lg:flex-row">
       <aside className="hidden w-60 shrink-0 flex-col gap-8 border-r border-charcoal-line bg-charcoal-950 px-4 py-6 lg:flex">
-        <Link href="/admin" className="flex items-center gap-2 px-2 text-base font-semibold text-paper">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-on-dark" />
-          TallyVis Admin
+        <Link href="/admin" className="flex items-center gap-2 px-2">
+          <Logo className="h-5 w-auto" />
+          <span className="text-xs font-semibold uppercase tracking-wide text-paper/50">Admin</span>
         </Link>
         <nav aria-label="Admin" className="flex flex-col gap-1">
           <NavLinks pathname={pathname} />
@@ -86,9 +87,9 @@ export function AdminShell({ children, adminEmail }: { children: ReactNode; admi
       </aside>
 
       <header className="flex items-center justify-between border-b border-charcoal-line bg-charcoal-950 px-4 py-3 lg:hidden">
-        <Link href="/admin" className="flex items-center gap-2 text-base font-semibold text-paper">
-          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent-on-dark" />
-          TallyVis Admin
+        <Link href="/admin" className="flex items-center gap-2">
+          <Logo className="h-5 w-auto" />
+          <span className="text-xs font-semibold uppercase tracking-wide text-paper/50">Admin</span>
         </Link>
         <button
           type="button"

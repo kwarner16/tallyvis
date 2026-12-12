@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Logo } from "@/components/Logo";
 import { MARKETING_URL } from "@/lib/urls";
 
 /**
@@ -15,12 +16,8 @@ import { MARKETING_URL } from "@/lib/urls";
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-sm flex-col justify-center px-5 py-8 sm:px-6">
-      <a
-        href={MARKETING_URL}
-        className="mb-8 flex items-center gap-2 self-center text-base font-semibold text-ink"
-      >
-        <span aria-hidden="true" className="h-2 w-2 rounded-full bg-accent" />
-        Tallyvis
+      <a href={MARKETING_URL} className="mb-8 flex items-center self-center">
+        <Logo className="h-7 w-auto" priority />
       </a>
       {children}
     </div>

@@ -14,6 +14,7 @@ import {
 import { listIdentitiesForUser } from "../repositories/authIdentities";
 import { createInitialPricingConfiguration } from "../repositories/pricingConfigurations";
 import { notifyAdminOfNewSignup } from "./adminNotifications";
+import { sendWelcomeEmail } from "./lifecycleEmails";
 import { attributeReferral, type PendingReferralAttribution } from "./creatorReferrals";
 import { attributeAcquisition, type PendingAcquisitionAttribution } from "./acquisitionAttribution";
 import { attributeGrowthLeadOnBusinessSignup } from "./growthAttribution";
@@ -122,6 +123,14 @@ export async function signUp(
       onAdminNotified?.(finished);
     } catch (err) {
       console.error("signUp: notifyAdminOfNewSignup failed synchronously:", err);
+    }
+
+    // TallyVis V2 Phase 4 — same never-blocks-signup rule as the admin
+    // notification above.
+    try {
+      sendWelcomeEmail(db, createdBusiness);
+    } catch (err) {
+      console.error("signUp: sendWelcomeEmail failed synchronously:", err);
     }
 
     // Same "only after commit, and a problem here must never look like

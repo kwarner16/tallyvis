@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import type { PropertyImage, PropertyMetadata } from "@tallyvis/types";
-import { AiProviderError, analyzePropertyDetailed, type AnalyzePropertyResult } from "@tallyvis/ai";
+import { AiProviderError, analyzePropertyDetailed, runAnalysis, mockProvider, type AnalyzePropertyResult } from "@tallyvis/ai";
 import type { AuthSession } from "../auth/session";
 import type { Queryable } from "../db/pg/client";
 import { getBusinessById } from "../repositories/businesses";
+import { markAiUsageCompleted } from "../repositories/aiUsage";
 import { getSubscriptionByBusinessId } from "./subscriptions";
 import { buildEntitlementContext, enforceAiUsageAllowance, EntitlementError } from "./entitlements";
+import { isAiEmergencyDisabled, checkAndRecordDemoAiUsage } from "./aiCostProtection";
 
 export type { AnalyzePropertyResult };
 export { AiProviderError, type AiErrorCategory } from "@tallyvis/ai";
@@ -96,6 +98,20 @@ function validateAnalyzeInput(input: AnalyzePropertyInput): void {
 const DEDUP_TTL_MS = 5 * 60 * 1000;
 const dedupCache = new Map<string, { result: AnalyzePropertyResult; expiresAt: number }>();
 
+/**
+ * TallyVis V2 Phase 4 (2026-12) cross-process cost protection, SAME-process
+ * half. The DB-level `ai_usage_events.completed_at` column (see
+ * `repositories/aiUsage.ts`'s own comment) handles coordination ACROSS
+ * processes; this map additionally lets a second request on the SAME warm
+ * instance (the common case for a double-click or a frontend retry —
+ * Vercel Fluid Compute reuses instances across concurrent requests) await
+ * the FIRST request's actual in-flight promise instead of merely learning
+ * "someone else has this" and failing. Populated synchronously the moment
+ * a request wins the usage charge (becomes the "leader"), removed in a
+ * `finally` the moment that leader's attempt settles, success or failure.
+ */
+const inFlightRequests = new Map<string, Promise<AnalyzePropertyResult>>();
+
 /** The direct, un-embedded `/estimate` demo's dedup/usage key — see `runAnalysisFor`'s own comment on why it's exempt from entitlement/usage enforcement entirely. Not a real business id and must never resolve to one. */
 const PUBLIC_DEMO_KEY = "public-demo";
 
@@ -114,20 +130,28 @@ function pruneExpired(now: number): void {
 }
 
 /**
- * TallyVis V2 Phase 3 (2026-12) AI usage/cost enforcement. Reuses `key`
- * (the existing content-based dedup hash) as the BASE of the usage
- * ledger's idempotency key, bucketed to the same `DEDUP_TTL_MS` window
- * the in-process cache already uses above it — deliberately, not a new
+ * TallyVis V2 Phase 3 (2026-12) AI usage/cost enforcement, hardened in
+ * Phase 4 for cross-process safety. Reuses `key` (the existing
+ * content-based dedup hash) as the BASE of the usage ledger's
+ * idempotency key, bucketed to the same `DEDUP_TTL_MS` window the
+ * in-process cache already uses above it — deliberately, not a new
  * mechanism:
  *   - An identical request within the window never even reaches this
  *     function (the cache return above short-circuits it) — zero
  *     provider cost, zero charge.
+ *   - A concurrent duplicate within the window, on the SAME warm
+ *     instance, awaits `inFlightRequests`' shared promise instead of
+ *     doing any work of its own.
+ *   - A concurrent duplicate within the window, on a DIFFERENT instance
+ *     (no local in-flight promise to await), is told to retry shortly
+ *     rather than calling the provider a second time — see
+ *     `repositories/aiUsage.ts`'s `completed_at`/`leaderStillInFlight`.
  *   - A RETRY of a request that failed earlier in the same window (the
- *     failed result was never cached, so it reaches here again) shares
- *     the same idempotency key as the first attempt — `recordAiUsageIfAllowed`
- *     reports it as a no-op "duplicate" rather than charging a second
- *     unit, but — unlike a limit-reached rejection — does NOT block the
- *     retry from proceeding.
+ *     failed result was never cached, and the earlier attempt's
+ *     `completed_at` IS set by the time this happens) shares the same
+ *     idempotency key as the first attempt and is NOT double-charged,
+ *     but — unlike a limit-reached or still-in-flight rejection — is
+ *     allowed to proceed and call the provider again.
  *   - An identical request in a LATER window (the cache entry expired) is
  *     a new idempotency key — a genuine new charge, because it is a real
  *     new call to the paid provider.
@@ -144,21 +168,66 @@ function pruneExpired(now: number): void {
  * un-embedded `/estimate` demo (docs/decisions/0027-direct-estimator-demo-mode.md),
  * which by design has no real business relationship at all — there is no
  * subscription row to meter this against, so it's deliberately exempt
- * from entitlement/usage enforcement here, not merely "found no business
- * and failed open." Its cost exposure is instead bounded by
- * `apps/app/src/lib/publicActions.ts`'s own per-IP throttle on this
- * exact action, since a per-tenant ledger has nothing to attach to for a
- * caller with no tenant.
+ * from the per-business ledger above, not merely "found no business and
+ * failed open." Instead (Phase 4): it ALWAYS runs the deterministic mock
+ * analyzer (`@tallyvis/ai`'s `mockProvider`, via `runAnalysis` directly),
+ * never whatever `AI_PROVIDER` is configured for real businesses — so
+ * anonymous demo traffic has essentially no real provider cost to
+ * protect in the first place, by construction. It's still subject to a
+ * durable, cross-process per-client/global throttle
+ * (`aiCostProtection.ts`'s `checkAndRecordDemoAiUsage`) as defense in
+ * depth against sheer request volume, keyed by `demoClientKey` (a
+ * one-way hash of the caller's IP the browser/server boundary supplies —
+ * see `apps/app/src/lib/publicActions.ts`).
  */
-async function runAnalysisFor(db: Queryable, businessId: string | undefined, input: AnalyzePropertyInput): Promise<AnalyzePropertyResult> {
+async function runAnalysisFor(
+  db: Queryable,
+  businessId: string | undefined,
+  input: AnalyzePropertyInput,
+  demoClientKey?: string,
+): Promise<AnalyzePropertyResult> {
   validateAnalyzeInput(input);
+
+  if (isAiEmergencyDisabled()) {
+    throw new AiProviderError("AI analysis is temporarily disabled. Manual estimating is still available.", "not-configured");
+  }
 
   const now = Date.now();
   const key = dedupKey(businessId ?? PUBLIC_DEMO_KEY, input);
+
   const cached = dedupCache.get(key);
   if (cached && cached.expiresAt > now) {
     return cached.result;
   }
+
+  const existingInFlight = inFlightRequests.get(key);
+  if (existingInFlight) {
+    return existingInFlight;
+  }
+
+  // Calling an async function always returns its promise synchronously,
+  // before any of its own `await`s run — registering it in
+  // `inFlightRequests` HERE, with nothing async in between, is what makes
+  // the same-process race window above actually airtight (see this
+  // function's own module-level comment on `inFlightRequests`).
+  const promise = performAnalysis(db, businessId, input, key, now, demoClientKey);
+  inFlightRequests.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    inFlightRequests.delete(key);
+  }
+}
+
+async function performAnalysis(
+  db: Queryable,
+  businessId: string | undefined,
+  input: AnalyzePropertyInput,
+  key: string,
+  now: number,
+  demoClientKey: string | undefined,
+): Promise<AnalyzePropertyResult> {
+  let idempotencyKey: string | undefined;
 
   if (businessId) {
     const business = await getBusinessById(db, businessId);
@@ -167,14 +236,30 @@ async function runAnalysisFor(db: Queryable, businessId: string | undefined, inp
     }
     const subscription = await getSubscriptionByBusinessId(db, businessId);
     const ctx = await buildEntitlementContext(db, business, subscription);
-    const idempotencyKey = `${key}:${Math.floor(now / DEDUP_TTL_MS)}`;
+    idempotencyKey = `${key}:${Math.floor(now / DEDUP_TTL_MS)}`;
+    let usageResult;
     try {
-      await enforceAiUsageAllowance(db, ctx, idempotencyKey, new Date(now));
+      usageResult = await enforceAiUsageAllowance(db, ctx, idempotencyKey, new Date(now));
     } catch (err) {
       if (err instanceof EntitlementError) {
         throw new AiProviderError(err.message, err.reason === "usage-limit" ? "usage-limit" : "no-access");
       }
       throw err;
+    }
+    if (!usageResult.recorded && usageResult.leaderStillInFlight) {
+      // A real provider call for this EXACT request is already running
+      // right now — somewhere, same process or not. Never call the
+      // provider a second time for it; fail safely and let the caller
+      // retry shortly instead.
+      throw new AiProviderError("This analysis is already in progress — please wait a moment and try again.", "in-progress");
+    }
+  } else if (demoClientKey) {
+    const demoResult = await checkAndRecordDemoAiUsage(db, demoClientKey, new Date(now));
+    if (!demoResult.allowed) {
+      throw new AiProviderError(
+        "This demo is getting a lot of use right now — please try again shortly, or sign up for your own estimator.",
+        "usage-limit",
+      );
     }
   }
 
@@ -184,14 +269,20 @@ async function runAnalysisFor(db: Queryable, businessId: string | undefined, inp
     customerDeclaredStories: input.property.stories,
   };
 
-  // No automatic retries here (or in @tallyvis/ai) — a failed call fails
-  // once, and it's the caller's UI job to offer a manual retry, exactly
-  // the pattern the estimator's "analyzing" step already used pre-Phase-11.
-  const result = await analyzePropertyDetailed(input.images, metadata);
+  try {
+    // No automatic retries here (or in @tallyvis/ai) — a failed call fails
+    // once, and it's the caller's UI job to offer a manual retry, exactly
+    // the pattern the estimator's "analyzing" step already used pre-Phase-11.
+    const result = businessId
+      ? await analyzePropertyDetailed(input.images, metadata)
+      : await runAnalysis(mockProvider, input.images, metadata);
 
-  pruneExpired(now);
-  dedupCache.set(key, { result, expiresAt: now + DEDUP_TTL_MS });
-  return result;
+    pruneExpired(Date.now());
+    dedupCache.set(key, { result, expiresAt: Date.now() + DEDUP_TTL_MS });
+    return result;
+  } finally {
+    if (idempotencyKey) await markAiUsageCompleted(db, idempotencyKey);
+  }
 }
 
 /**
@@ -221,11 +312,18 @@ export async function analyzePropertyForBusiness(
  * `runAnalysisFor`'s own comment). This is the only AI entry point
  * reachable without a session; the customer-facing `/quote/[token]`
  * share-link view has no path to this function at all.
+ *
+ * `demoClientKey` (TallyVis V2 Phase 4) is only ever read when
+ * `businessId` is `undefined` — a hashed-IP key the caller already
+ * computed for the durable demo throttle (see `runAnalysisFor`'s own
+ * comment); ignored entirely for a real business, which has its own
+ * per-tenant ledger instead.
  */
 export async function analyzePropertyPublic(
   db: Queryable,
   businessId: string | undefined,
   input: AnalyzePropertyInput,
+  demoClientKey?: string,
 ): Promise<AnalyzePropertyResult> {
-  return runAnalysisFor(db, businessId, input);
+  return runAnalysisFor(db, businessId, input, demoClientKey);
 }

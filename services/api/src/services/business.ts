@@ -11,6 +11,7 @@ import {
   getBusinessById,
   getBusinessByPublicEmbedId,
   touchEmbedLastSeen,
+  markEmbedFirstExternalLoad,
   updateBusiness,
   updateSmsNotificationSettings as updateSmsNotificationSettingsRepo,
   type UpdateBusinessInput,
@@ -195,6 +196,24 @@ export async function resolveEmbedBusiness(db: Queryable, embedId: string): Prom
   const business = await getBusinessByPublicEmbedId(db, embedId);
   if (business) await touchEmbedLastSeen(db, business.id);
   return business;
+}
+
+/**
+ * TallyVis V2 Phase 4 — called ONLY by `/embed/[embedId]`'s own client
+ * code, and only when it detects `window.self !== window.top` (it's
+ * genuinely running inside an iframe) — see migration 0029's own
+ * comment for why this, not `touchEmbedLastSeen` above, is the real
+ * "installed on an external site" signal. `embedId` is the only input;
+ * resolves its own business internally, same as `resolveEmbedBusiness`,
+ * so an unknown/stale id is simply a no-op rather than an error (this
+ * is a best-effort UX signal, never anything an entitlement decision
+ * reads). A spoofed call (visiting this URL directly inside a hand-built
+ * iframe) can only ever flip a dashboard checklist timestamp — it grants
+ * no access and exposes no data.
+ */
+export async function recordEmbedFirstExternalLoad(db: Queryable, embedId: string): Promise<void> {
+  const business = await getBusinessByPublicEmbedId(db, embedId);
+  if (business) await markEmbedFirstExternalLoad(db, business.id);
 }
 
 /**

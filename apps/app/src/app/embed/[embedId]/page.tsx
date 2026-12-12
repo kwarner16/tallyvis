@@ -1,9 +1,9 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { persistEmbedId } from "@/lib/estimator/EstimatorContext";
-import { verifyEmbedIdAction } from "@/lib/publicActions";
+import { verifyEmbedIdAction, recordEmbedFirstExternalLoadAction } from "@/lib/publicActions";
 
 /**
  * Phase 14 — the website-embed entry point (see
@@ -15,11 +15,26 @@ import { verifyEmbedIdAction } from "@/lib/publicActions";
  * into the SAME `/estimate/property` wizard the marketing site's own bare
  * estimator already uses — nothing about the wizard itself is duplicated
  * or forked for embed use.
+ *
+ * TallyVis V2 Phase 4 — also the one place `embed_first_external_load_at`
+ * is recorded: this page loading with `window.self !== window.top` (it's
+ * genuinely inside an iframe) and NO `?preview=1` marker means something
+ * other than this app's own dashboard preview put it there — real
+ * `embed.js` usage, or a hand-copied iframe snippet, on some other page.
+ * See `WebsiteInstallClient.tsx`'s own comment for why its preview
+ * iframe carries that marker.
  */
 export default function EmbedLandingPage({ params }: { params: Promise<{ embedId: string }> }) {
   const { embedId } = use(params);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [status, setStatus] = useState<"checking" | "invalid">("checking");
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.self !== window.top && searchParams.get("preview") !== "1") {
+      void recordEmbedFirstExternalLoadAction(embedId);
+    }
+  }, [embedId, searchParams]);
 
   useEffect(() => {
     let cancelled = false;

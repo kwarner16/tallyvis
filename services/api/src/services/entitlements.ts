@@ -7,6 +7,7 @@ import type { Subscription } from "../repositories/subscriptions";
 import { resolveEffectiveStatus, getSubscription } from "./subscriptions";
 import { hasComplimentaryAccess } from "./creators";
 import { recordAiUsageIfAllowed, getUsageCount, currentBillingPeriodKey, type RecordAiUsageResult } from "../repositories/aiUsage";
+import { checkGlobalAiPoolCeiling } from "./aiCostProtection";
 
 /**
  * TallyVis V2 Phase 3 (2026-12) — the ONE centralized entitlement
@@ -23,39 +24,49 @@ import { recordAiUsageIfAllowed, getUsageCount, currentBillingPeriodKey, type Re
  *   1. `complimentary`   — TallyVis Founding Creator complimentary access
  *                          (pre-existing mechanism, `services/creators.ts`'s
  *                          `hasComplimentaryAccess` — reused unchanged,
- *                          not duplicated).
- *   2. `grandfathered`   — `business.legacyAccessGrandfathered` (migration
- *                          0028's reconciliation backfill, or the explicit
- *                          `grant-legacy-access` CLI script afterward).
- *   3. `no_record`       — no subscription row AND not grandfathered/
- *                          complimentary. THIS is the loophole fix: Phase
- *                          14 treated this as full access; Phase 3 treats
- *                          it as NO access. In practice this should be
- *                          vanishingly rare for any NEW business, since
- *                          Phase 3's automatic trial-at-signup
- *                          (`startTrialForNewBusiness`) always creates a
- *                          subscription row before a business can ever be
- *                          used — this state exists for defense in depth
- *                          and for any signup path that somehow bypasses
- *                          it (a bug, not a feature).
- *   4. `trialing`        — a real, unexpired trial (the stored status is
+ *                          not duplicated). Checked first and
+ *                          unconditionally — a Founding Creator's access
+ *                          was never meant to depend on whether they also
+ *                          happen to have a subscription row.
+ *   2. `grandfathered`/`no_record` — ONLY reached when there is no
+ *                          subscription row at all. TallyVis V2 Phase 4
+ *                          (2026-12) moved `business.legacyAccessGrandfathered`
+ *                          to apply ONLY here, as the no-subscription
+ *                          fallback — Phase 3's original version checked
+ *                          it before even looking for a subscription row,
+ *                          which meant a grandfathered business with a
+ *                          REAL canceled/past-due/incomplete subscription
+ *                          would still resolve to the access-granting
+ *                          `"grandfathered"` state, silently overriding
+ *                          its own cancellation or a failed payment. Once
+ *                          a subscription row exists at all, its own
+ *                          status is always authoritative — see states
+ *                          4-9 below. `no_record` (no subscription row,
+ *                          not grandfathered either) is the original
+ *                          Phase 3 loophole fix: Phase 14 treated this as
+ *                          full access; Phase 3 treats it as NO access.
+ *                          See migration 0028's own comment for how
+ *                          `legacyAccessGrandfathered` gets set, and
+ *                          `grant-legacy-access`/`reconcileLegacyAccess.ts`
+ *                          for the explicit, auditable correction path.
+ *   3. `trialing`        — a real, unexpired trial (the stored status is
  *                          "trialing" and `trialEndsAt` hasn't passed).
- *   5. `trial_expired`   — the stored status is still "trialing" but
+ *   4. `trial_expired`   — the stored status is still "trialing" but
  *                          `trialEndsAt` has passed (resolved at READ
  *                          time, same as the existing
  *                          `resolveEffectiveStatus` already does — no
  *                          background job required to flip this).
- *   6. `past_due_active` — Stripe reports `past_due` but TallyVis still
+ *   5. `past_due_active` — Stripe reports `past_due` but TallyVis still
  *                          grants access during Stripe's own dunning
  *                          grace period (unchanged policy from Phase 14 —
  *                          see `hasProductAccess`'s original comment).
- *   7. `active`          — a genuinely active paid subscription.
- *   8. `canceled`        — Stripe has fully given up (canceled/unpaid/
+ *   6. `active`          — a genuinely active paid subscription.
+ *   7. `canceled`        — Stripe has fully given up (canceled/unpaid/
  *                          incomplete_expired/paused — all of Phase 14's
  *                          existing "expired" bucket, renamed here only
  *                          for a clearer admin-facing label; the stored
  *                          `status` value on the row is unchanged).
- *   9. `incomplete`      — a Checkout session was created but no
+ *   8. `incomplete`      — a Checkout session was created but no
  *                          subscription-lifecycle webhook has confirmed a
  *                          real status yet.
  *
@@ -94,8 +105,12 @@ export interface EntitlementContext {
 
 export function resolveEntitlementState(ctx: EntitlementContext, now: number = Date.now()): EntitlementState {
   if (ctx.isComplimentary) return "complimentary";
-  if (ctx.business.legacyAccessGrandfathered) return "grandfathered";
-  if (!ctx.subscription) return "no_record";
+  if (!ctx.subscription) {
+    // TallyVis V2 Phase 4 — grandfathering is ONLY ever the no-subscription
+    // fallback; see this function's own module comment for why it must
+    // never be checked before a real subscription's status.
+    return ctx.business.legacyAccessGrandfathered ? "grandfathered" : "no_record";
+  }
 
   const stored = ctx.subscription.status;
   const resolved = resolveEffectiveStatus(ctx.subscription, now);
@@ -140,12 +155,55 @@ export async function buildEntitlementContext(
  *     already block these businesses from reaching AI analysis at all
  *     in the real customer/dashboard flow; this is defense in depth,
  *     not the primary gate.
+ *
+ * TallyVis V2 Phase 4 (2026-12) — for `active`/`past_due_active`, the
+ * scope now aligns to this business's OWN real Stripe billing cycle
+ * (`currentPeriodStart`, already captured by `billingWebhooks.ts`'s
+ * `applyStripeSubscription` from Stripe's own subscription object) —
+ * specifically, "how many whole months have elapsed since
+ * `currentPeriodStart`" (see `monthsElapsedSince` below), NOT
+ * `currentPeriodStart` used directly as the scope. Using it directly
+ * would have fixed the MONTHLY-billed case (a fresh scope every real
+ * billing month, instead of a UTC-calendar-month boundary unrelated to
+ * when this business is actually billed) but re-introduced the exact
+ * bug the brief calls out for the ANNUAL case: `current_period_start`/
+ * `_end` on an annual Stripe subscription span the WHOLE YEAR, so using
+ * it as-is would mean one allowance for all twelve months, not twelve.
+ * Counting elapsed months since that one annual start date instead
+ * gives 12 distinct monthly scopes across the year — and for a monthly
+ * subscription, where `currentPeriodStart` itself already advances
+ * every real billing cycle, this reduces to "0 months elapsed since
+ * the (recently updated) period start" every time, the same effective
+ * granularity as before, just correctly offset to the business's own
+ * billing day instead of the 1st of the UTC month. A plan
+ * upgrade/downgrade never resets this: changing `plan_id` doesn't touch
+ * `current_period_start`, so the scope (and therefore how much
+ * allowance has already been used this cycle) is unaffected — only the
+ * LIMIT changes, to whatever the new plan allows. Falls back to the UTC
+ * calendar month only when `currentPeriodStart` isn't known yet (a real
+ * subscription's first webhook hasn't landed) — never a loss of
+ * protection, just a less precisely-aligned boundary until Stripe's own
+ * data arrives.
  */
-export function resolveAiAllowance(state: EntitlementState, planId: string | undefined, now: Date = new Date()): { limit: number; scope: string } {
+function monthsElapsedSince(startIso: string, now: Date): number {
+  const AVERAGE_MONTH_MS = 30.44 * 24 * 60 * 60 * 1000;
+  const elapsedMs = now.getTime() - new Date(startIso).getTime();
+  return Math.max(0, Math.floor(elapsedMs / AVERAGE_MONTH_MS));
+}
+
+export function resolveAiAllowance(
+  state: EntitlementState,
+  planId: string | undefined,
+  now: Date = new Date(),
+  currentPeriodStart?: string,
+): { limit: number; scope: string } {
   if (state === "trialing") return { limit: TRIAL_MAX_AI_ESTIMATES, scope: "trial" };
   if (state === "active" || state === "past_due_active") {
     const plan = planId && isPlanId(planId) ? getPlan(planId) : undefined;
-    return { limit: plan?.entitlements.aiEstimatesPerMonth ?? 0, scope: currentBillingPeriodKey(now) };
+    const scope = currentPeriodStart
+      ? `${currentPeriodStart}:m${monthsElapsedSince(currentPeriodStart, now)}`
+      : currentBillingPeriodKey(now);
+    return { limit: plan?.entitlements.aiEstimatesPerMonth ?? 0, scope };
   }
   if (state === "complimentary" || state === "grandfathered") {
     const safetyNetPlan = getPlan("pro" satisfies PlanId);
@@ -219,6 +277,14 @@ export function requireAccess(ctx: EntitlementContext, now: number = Date.now())
  * `aiAnalysis.ts` already computes for its short-lived cache, so a
  * genuine client retry of the identical request is never double-charged
  * — see `recordAiUsageIfAllowed`'s own comment.
+ *
+ * TallyVis V2 Phase 4 — also checks the pool-wide global ceiling
+ * (`aiCostProtection.ts`) for `trialing`/`active`/`past_due_active`
+ * states, BEFORE the per-business charge: a business well under its OWN
+ * allowance should still never be allowed through once the entire
+ * trial-or-paid pool has hit its aggregate daily ceiling. Checked AFTER
+ * `requireAccess` (no point evaluating a global ceiling for a request
+ * that has no access anyway) but still before any per-business write.
  */
 export async function enforceAiUsageAllowance(
   db: Queryable,
@@ -227,7 +293,17 @@ export async function enforceAiUsageAllowance(
   now: Date = new Date(),
 ): Promise<RecordAiUsageResult> {
   const state = requireAccess(ctx, now.getTime());
-  const { limit, scope } = resolveAiAllowance(state, ctx.subscription?.planId, now);
+
+  const pool = state === "trialing" ? "trial" : "paid";
+  const ceiling = await checkGlobalAiPoolCeiling(db, pool, now);
+  if (!ceiling.withinCeiling) {
+    throw new EntitlementError(
+      "TallyVis's AI analysis capacity is temporarily at its daily limit. Please try again later, or continue manually.",
+      "usage-limit",
+    );
+  }
+
+  const { limit, scope } = resolveAiAllowance(state, ctx.subscription?.planId, now, ctx.subscription?.currentPeriodStart);
   const result = await recordAiUsageIfAllowed(db, ctx.business.id, scope, idempotencyKey, limit, "success");
   if (!result.recorded && result.reason === "limit-reached") {
     throw new EntitlementError(
@@ -245,7 +321,7 @@ export async function getAiUsageSummary(
   now: Date = new Date(),
 ): Promise<{ used: number; limit: number; scope: string }> {
   const state = resolveEntitlementState(ctx, now.getTime());
-  const { limit, scope } = resolveAiAllowance(state, ctx.subscription?.planId, now);
+  const { limit, scope } = resolveAiAllowance(state, ctx.subscription?.planId, now, ctx.subscription?.currentPeriodStart);
   const used = await getUsageCount(db, ctx.business.id, scope);
   return { used, limit, scope };
 }

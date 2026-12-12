@@ -398,56 +398,15 @@ describe("createCheckoutSessionForPlan", () => {
     // could have supplied a different price.
     expect(callArg.priceId).toBe("price_test_pro");
     expect(callArg.mode).toBe("subscription");
-    expect(callArg.trialDays).toBe(getTrialDaysForNewSubscription());
+    // TallyVis V2 Phase 4 — never grants a second, card-required Stripe
+    // trial; the no-card trial at signup is the only trial mechanism now.
+    expect(callArg.trialDays).toBeUndefined();
     // Business identity in the metadata is the session's own businessId —
     // `createCheckoutSessionForPlan`'s signature has no businessId
     // parameter a caller could substitute here.
     expect(callArg.metadata.businessId).toBe(session.businessId);
 
     expect((await getSubscription(db, session))?.providerCheckoutSessionId).toBe("cs_test_mocked");
-  });
-
-  it("passes the 30-day promotional trial length through Dec 31, 2026, and 7 days from Jan 1, 2027 on — the exact policy boundary from packages/config/src/trial.ts", async () => {
-    const { db, session } = await setUp();
-    // A SECOND, distinct business for the post-promo call — not the same
-    // business reused (2026-10 trial-eligibility hardening: a business
-    // only ever gets ONE trial, ever, so reusing the same business for a
-    // second createCheckoutSessionForPlan call would correctly receive
-    // trialDays: undefined the second time regardless of date, which
-    // would defeat the point of this test — see
-    // docs/decisions/0034-trial-eligibility.md). Each business here is
-    // exercising the date-boundary policy exactly once, which is this
-    // test's actual subject.
-    const { session: secondSession } = await signUp(db, {
-      businessName: "Shiny Panes",
-      ownerEmail: "owner-boundary@example.com",
-      password: "correct-horse-battery",
-    });
-    const billing = await import("../billing");
-    const spy = vi.spyOn(billing, "createCheckoutSession").mockResolvedValue({
-      id: "cs_test_mocked",
-      url: "https://checkout.stripe.example/cs_test_mocked",
-    });
-
-    try {
-      vi.useFakeTimers();
-
-      vi.setSystemTime(new Date("2026-12-31T23:59:59.999Z"));
-      await createCheckoutSessionForPlan(db, session, "pro", {
-        successUrl: "https://x/success",
-        cancelUrl: "https://x/cancel",
-      });
-      expect(spy.mock.calls[0]![0].trialDays).toBe(30);
-
-      vi.setSystemTime(new Date("2027-01-01T00:00:00.000Z"));
-      await createCheckoutSessionForPlan(db, secondSession, "pro", {
-        successUrl: "https://x/success",
-        cancelUrl: "https://x/cancel",
-      });
-      expect(spy.mock.calls[1]![0].trialDays).toBe(7);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 
   it("uses customer_email (no customerId) for a business's first-ever checkout", async () => {
@@ -802,9 +761,9 @@ describe("trial eligibility — one free trial per business, ever", () => {
     delete process.env.STRIPE_PRICE_PRO_MONTHLY;
   });
 
-  it("1. a brand-new business is trial-eligible and is granted the trial on its first checkout", async () => {
+  it("1. a brand-new business is trial-eligible, and its first checkout stamps trialUsedAt WITHOUT granting a second, card-required Stripe trial (TallyVis V2 Phase 4 — the no-card trial at signup is the only trial mechanism now)", async () => {
     const { db, session } = await setUp();
-    expect(isTrialEligible(await getSubscription(db, session))).toBe(true);
+    expect(await isTrialEligible(db, await getSubscription(db, session), "owner@sparkle.example")).toBe(true);
 
     const billing = await import("../billing");
     const spy = vi
@@ -813,7 +772,7 @@ describe("trial eligibility — one free trial per business, ever", () => {
 
     await createCheckoutSessionForPlan(db, session, "growth", { successUrl: "https://x/success", cancelUrl: "https://x/cancel" });
 
-    expect(spy.mock.calls[0]![0].trialDays).toBe(getTrialDaysForNewSubscription());
+    expect(spy.mock.calls[0]![0].trialDays).toBeUndefined();
     const after = await getSubscription(db, session);
     expect(after?.trialUsedAt).toBeTruthy();
   });
@@ -826,7 +785,7 @@ describe("trial eligibility — one free trial per business, ever", () => {
       .mockResolvedValueOnce({ id: "cs_first", url: "https://checkout.stripe.example/cs_first" });
 
     await createCheckoutSessionForPlan(db, session, "growth", { successUrl: "https://x/success", cancelUrl: "https://x/cancel" });
-    expect(spy.mock.calls[0]![0].trialDays).toBe(getTrialDaysForNewSubscription());
+    expect(spy.mock.calls[0]![0].trialDays).toBeUndefined();
     const trialUsedAt = (await getSubscription(db, session))?.trialUsedAt;
     expect(trialUsedAt).toBeTruthy();
 
@@ -835,7 +794,7 @@ describe("trial eligibility — one free trial per business, ever", () => {
     // leave it. trialUsedAt must NOT be cleared by this.
     await upsertSubscription(db, session.businessId, { planId: "growth", status: "canceled" });
     expect((await getSubscription(db, session))?.trialUsedAt).toBe(trialUsedAt);
-    expect(isTrialEligible(await getSubscription(db, session))).toBe(false);
+    expect(await isTrialEligible(db, await getSubscription(db, session), "owner@sparkle.example")).toBe(false);
 
     spy.mockResolvedValueOnce({ id: "cs_second", url: "https://checkout.stripe.example/cs_second" });
     await createCheckoutSessionForPlan(db, session, "growth", { successUrl: "https://x/success", cancelUrl: "https://x/cancel" });
@@ -868,7 +827,7 @@ describe("trial eligibility — one free trial per business, ever", () => {
     const afterDeletion = await getSubscription(db, session);
     expect(afterDeletion?.status).toBe("canceled");
     expect(afterDeletion?.trialUsedAt).toBe(trialUsedAt); // untouched by the webhook
-    expect(isTrialEligible(afterDeletion)).toBe(false);
+    expect(await isTrialEligible(db, afterDeletion, "owner@sparkle.example")).toBe(false);
 
     spy.mockResolvedValueOnce({ id: "cs_second", url: "https://checkout.stripe.example/cs_second" });
     await createCheckoutSessionForPlan(db, session, "pro", { successUrl: "https://x/success", cancelUrl: "https://x/cancel" });
@@ -912,7 +871,7 @@ describe("trial eligibility — one free trial per business, ever", () => {
       .mockResolvedValueOnce({ id: "cs_first", url: "https://checkout.stripe.example/cs_first" });
 
     await createCheckoutSessionForPlan(db, session, "growth", { successUrl: "https://x/success", cancelUrl: "https://x/cancel" });
-    expect(spy.mock.calls[0]![0].trialDays).toBe(getTrialDaysForNewSubscription());
+    expect(spy.mock.calls[0]![0].trialDays).toBeUndefined();
 
     // `createCheckoutSessionForPlan`'s own signature (db, session, planId,
     // urls) has no trial-related parameter at all for a caller to set —

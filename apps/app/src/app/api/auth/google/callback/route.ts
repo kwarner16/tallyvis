@@ -114,7 +114,13 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
 
     await setSessionCookie(outcome.token);
-    return NextResponse.redirect(`${APP_URL}/dashboard${outcome.kind === "signup" ? "?welcome=google" : ""}`);
+    // TallyVis V2 Phase 4 — same "land a brand-new signup in the guided
+    // setup wizard" rule as the password signup path (see
+    // `authActions.ts`'s `signUpAction`'s own comment). A RETURNING
+    // Google user ("login") still goes straight to the bare dashboard.
+    return NextResponse.redirect(
+      `${APP_URL}${outcome.kind === "signup" ? "/dashboard/setup?welcome=google" : "/dashboard"}`,
+    );
   } catch (err) {
     if (err instanceof GoogleSignInError) {
       // A specific, already-safe-to-show message (e.g. "an account already

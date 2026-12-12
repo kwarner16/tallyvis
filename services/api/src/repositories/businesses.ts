@@ -20,6 +20,14 @@ interface BusinessRow {
   notification_phone: string | null;
   activated_at: string | null;
   legacy_access_grandfathered: boolean;
+  website_url: string | null;
+  onboarding_business_info_confirmed_at: string | null;
+  onboarding_industry_selected_at: string | null;
+  onboarding_pricing_confirmed_at: string | null;
+  onboarding_estimator_confirmed_at: string | null;
+  onboarding_published_at: string | null;
+  embed_first_external_load_at: string | null;
+  test_estimate_completed_at: string | null;
 }
 
 function toBusiness(row: BusinessRow): Business {
@@ -40,6 +48,14 @@ function toBusiness(row: BusinessRow): Business {
     notificationPhone: row.notification_phone ?? undefined,
     activatedAt: row.activated_at ?? undefined,
     legacyAccessGrandfathered: row.legacy_access_grandfathered,
+    websiteUrl: row.website_url ?? undefined,
+    onboardingBusinessInfoConfirmedAt: row.onboarding_business_info_confirmed_at ?? undefined,
+    onboardingIndustrySelectedAt: row.onboarding_industry_selected_at ?? undefined,
+    onboardingPricingConfirmedAt: row.onboarding_pricing_confirmed_at ?? undefined,
+    onboardingEstimatorConfirmedAt: row.onboarding_estimator_confirmed_at ?? undefined,
+    onboardingPublishedAt: row.onboarding_published_at ?? undefined,
+    embedFirstExternalLoadAt: row.embed_first_external_load_at ?? undefined,
+    testEstimateCompletedAt: row.test_estimate_completed_at ?? undefined,
   };
 }
 
@@ -123,16 +139,63 @@ export interface UpdateBusinessInput {
   serviceArea: string;
   logoUrl?: string;
   brandColor?: string;
+  /** TallyVis V2 Phase 4 — optional, never required. `undefined` clears it (same explicit-clear semantics as `logoUrl`/`brandColor` above), since this whole function always writes every field it owns rather than partial-patching. */
+  websiteUrl?: string;
 }
 
 export async function updateBusiness(db: Queryable, id: string, input: UpdateBusinessInput): Promise<Business> {
   await db.query(
-    `UPDATE businesses SET name = $1, email = $2, phone = $3, service_area = $4, logo_url = $5, brand_color = $6 WHERE id = $7`,
-    [input.name, input.email, input.phone, input.serviceArea, input.logoUrl ?? null, input.brandColor ?? null, id],
+    `UPDATE businesses SET name = $1, email = $2, phone = $3, service_area = $4, logo_url = $5, brand_color = $6, website_url = $7 WHERE id = $8`,
+    [input.name, input.email, input.phone, input.serviceArea, input.logoUrl ?? null, input.brandColor ?? null, input.websiteUrl ?? null, id],
   );
   const updated = await getBusinessById(db, id);
   if (!updated) throw new Error(`Business "${id}" not found after update.`);
   return updated;
+}
+
+/**
+ * TallyVis V2 Phase 4 — the five self-service onboarding checklist
+ * stages. `COALESCE`-stamps each column (never overwrites an
+ * already-set timestamp, mirroring `markBusinessActivated`'s own
+ * idempotent pattern above) so re-confirming a stage already marked
+ * complete is always a safe no-op rather than resetting its original
+ * timestamp.
+ */
+export type OnboardingStage = "businessInfo" | "industry" | "pricing" | "estimator" | "published";
+
+const ONBOARDING_STAGE_COLUMNS: Record<OnboardingStage, string> = {
+  businessInfo: "onboarding_business_info_confirmed_at",
+  industry: "onboarding_industry_selected_at",
+  pricing: "onboarding_pricing_confirmed_at",
+  estimator: "onboarding_estimator_confirmed_at",
+  published: "onboarding_published_at",
+};
+
+export async function confirmOnboardingStage(db: Queryable, id: string, stage: OnboardingStage): Promise<Business> {
+  const column = ONBOARDING_STAGE_COLUMNS[stage];
+  await db.query(`UPDATE businesses SET ${column} = COALESCE(${column}, $1) WHERE id = $2`, [
+    new Date().toISOString(),
+    id,
+  ]);
+  const updated = await getBusinessById(db, id);
+  if (!updated) throw new Error(`Business "${id}" not found after update.`);
+  return updated;
+}
+
+/** Stamped the first time `/embed/[embedId]` confirms it's genuinely running inside an iframe — see migration 0029's own comment for why this, not `embedLastSeenAt`, is the real "installed on an external site" signal. Idempotent via COALESCE, same pattern as `confirmOnboardingStage` above. */
+export async function markEmbedFirstExternalLoad(db: Queryable, id: string): Promise<void> {
+  await db.query(`UPDATE businesses SET embed_first_external_load_at = COALESCE(embed_first_external_load_at, $1) WHERE id = $2`, [
+    new Date().toISOString(),
+    id,
+  ]);
+}
+
+/** Stamped by `services/testEstimate.ts` once a real, non-persisted test analysis-and-pricing round trip completes. Idempotent via COALESCE — only the FIRST successful test matters for the installation checklist. */
+export async function markTestEstimateCompleted(db: Queryable, id: string): Promise<void> {
+  await db.query(`UPDATE businesses SET test_estimate_completed_at = COALESCE(test_estimate_completed_at, $1) WHERE id = $2`, [
+    new Date().toISOString(),
+    id,
+  ]);
 }
 
 export interface UpdateSmsNotificationSettingsInput {

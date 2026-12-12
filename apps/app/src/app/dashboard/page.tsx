@@ -4,6 +4,7 @@ import { buttonVariants } from "@tallyvis/ui";
 import {
   getActivationStatus,
   getCurrentBusiness,
+  getOnboardingStatus,
   getSubscription,
   hasComplimentaryAccess,
   listQuotes,
@@ -31,6 +32,7 @@ export default async function DashboardHomePage() {
   const subscription = await getSubscription(db, session);
   const complimentaryAccess = await hasComplimentaryAccess(db, session.businessId);
   const activation = await getActivationStatus(db, session);
+  const onboardingStatus = await getOnboardingStatus(db, session);
 
   // Only "test-estimate" (= `activation.isActivated`) is the real
   // activation signal — a real quote through the real public estimator,
@@ -93,6 +95,21 @@ export default async function DashboardHomePage() {
           New quote
         </Link>
       </div>
+
+      {!onboardingStatus.businessInfoConfirmed ? (
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-accent bg-accent-soft p-5">
+          <div>
+            <p className="text-sm font-semibold text-accent-strong">Finish setting up your estimator</p>
+            <p className="text-sm text-ink-soft">
+              A short, guided setup — business info, pricing, and your estimator&rsquo;s look — about
+              five minutes.
+            </p>
+          </div>
+          <Link href="/dashboard/setup" className={buttonVariants({ variant: "highlight" })}>
+            Continue setup
+          </Link>
+        </div>
+      ) : null}
 
       {complimentaryAccess ? (
         <FoundingCreatorAccessNotice />
