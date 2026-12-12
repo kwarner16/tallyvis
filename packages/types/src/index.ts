@@ -556,3 +556,126 @@ export interface Quote {
   emailDeliveryStatus?: "sent" | "failed";
   emailProviderMessageId?: string;
 }
+
+/**
+ * ====================== Pressure washing (proposed) =======================
+ * Second-vertical architecture spike (TallyVis V2, isolated worktree). These
+ * types exist and are unit-tested (`packages/pricing`'s
+ * `calculatePressureWashingEstimate`) but are DELIBERATELY NOT YET part of
+ * the `JobCharacteristics`/`PricingRules` unions above, and nothing in
+ * `services/ai`, `services/api`, or either app references them. Adding a
+ * variant to those unions makes every exhaustive `switch` over `.vertical`
+ * in `packages/pricing` (and eventually `services/ai`) a compile error until
+ * a matching case is added there too — that wiring is real estimator/dashboard/
+ * AI-prompt work spanning several files, not a types change, and is left for
+ * a follow-up phase once the owner approves the shape below and Phase 5A's
+ * production-hardening work has landed. See the pressure-washing
+ * architecture proposal doc for the full design and rationale.
+ * ============================================================================
+ */
+
+/** Gutter cleaning is explicitly out of scope — see the architecture proposal. */
+export type PressureWashingServiceType =
+  "driveway" | "sidewalk" | "patio" | "pool-deck" | "house-exterior";
+
+/**
+ * Standard pressure washing uses a concentrated high-pressure stream; soft
+ * washing uses low pressure plus a cleaning solution and is the
+ * industry-standard method for surfaces pressure can damage (siding, stucco,
+ * roofing-adjacent trim) or that benefit from killing algae/mold at the root
+ * rather than just blasting visible growth off. Modeled per service area
+ * (not a single job-wide flag) because one estimate commonly mixes a
+ * pressure-washed driveway with a soft-washed house exterior.
+ */
+export type WashMethod = "pressure" | "soft";
+
+export type PressureWashingSurfaceMaterial =
+  | "concrete"
+  | "pavers"
+  | "natural-stone"
+  | "brick"
+  | "asphalt"
+  | "wood-decking"
+  | "composite-decking"
+  | "vinyl-siding"
+  | "fiber-cement-siding"
+  | "stucco"
+  | "brick-siding"
+  | "other";
+
+/**
+ * One service area within a single multi-service estimate (e.g. "driveway"
+ * and "house exterior" priced together in one job) — see
+ * `PressureWashingCharacteristics.serviceAreas`. `id` is a stable
+ * caller-assigned key (not a database id) so a UI can map edits and line
+ * items back to the right area across re-renders/re-pricing.
+ *
+ * `squareFootage` is NEVER an AI-measured fact — see `measurementSource`'s
+ * own comment and the architecture proposal's measurement-safeguards
+ * section. Ordinary photos carry no reliable scale reference, so a model can
+ * identify surface type/material/condition but cannot responsibly claim a
+ * real-world area. Pricing must only ever consume a value a customer (or the
+ * business, during manual estimation) actually confirmed or entered.
+ */
+export interface PressureWashingServiceArea {
+  id: string;
+  serviceType: PressureWashingServiceType;
+  surfaceMaterial: PressureWashingSurfaceMaterial;
+  washMethod: WashMethod;
+  /** Visible staining/algae/mold/grime severity — reuses the same three-tier scale as window cleaning's `condition` rather than inventing a parallel one. */
+  condition: ConditionLevel;
+  accessibility: AccessibilityLevel;
+  squareFootage: number;
+  /**
+   * `"customer-entered"`: typed in directly by whoever is filling out the
+   * estimate, no AI involved. `"customer-confirmed-ai-estimate"`: the AI
+   * suggested an approximate figure (always as an "uncertain"-tier
+   * observation — see the AI schema in the architecture proposal) and a
+   * human explicitly accepted or edited it before it reached this field.
+   * There is no third value for "AI-measured, unconfirmed" — that state
+   * must never reach `PressureWashingServiceArea`, only the AI service's own
+   * raw-observation type on the other side of the human-review step.
+   */
+  measurementSource: "customer-entered" | "customer-confirmed-ai-estimate";
+  /** Add-on service ids selected for this area — must each match a `PressureWashingAddOn.id` in the pricing configuration used to price this job. */
+  selectedAddOnIds: string[];
+}
+
+export interface PressureWashingCharacteristics {
+  vertical: "pressure-washing";
+  serviceAreas: PressureWashingServiceArea[];
+  /** Relevant mainly to `house-exterior` accessibility (ladder work) — a single property-level fact, not per service area. */
+  stories: number;
+  estimatedLaborHours: number;
+}
+
+export interface PressureWashingAddOn {
+  id: string;
+  label: string;
+  price: number;
+}
+
+export interface PressureWashingServiceRate {
+  serviceType: PressureWashingServiceType;
+  pricePerSquareFoot: number;
+  /** Used instead of `pricePerSquareFoot` when `useFlatRate` is true — for a business that would rather not measure a routine job (e.g. "driveways are always $150"). */
+  flatRate: number;
+  useFlatRate: boolean;
+  /** Floor for this service type alone, applied before the job-wide `minimumJobPrice` floor below. */
+  minimumCharge: number;
+  /** Added when an area of this service type uses `washMethod: "soft"`. */
+  softWashSurcharge: number;
+}
+
+export interface PressureWashingPricingRules {
+  vertical: "pressure-washing";
+  /** One rate per supported `PressureWashingServiceType` — see `validatePressureWashingRules` for the completeness check. */
+  serviceRates: PressureWashingServiceRate[];
+  surfaceMaterialMultipliers: Record<PressureWashingSurfaceMaterial, number>;
+  conditionMultipliers: Record<ConditionLevel, number>;
+  difficultyMultipliers: Record<AccessibilityLevel, number>;
+  addOns: PressureWashingAddOn[];
+  /** Floor across the whole job (all service areas combined), applied after travel. */
+  minimumJobPrice: number;
+  travelFee: number;
+}
